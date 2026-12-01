@@ -39,3 +39,4 @@ begin
   v_n := public.seed_menu(v_org);
   raise notice 'تمت التهيئة: مؤسسة + فرع + % صنف', v_n;
 end $$;
+
