@@ -1,0 +1,25 @@
+name: db-tests
+
+# اختبارات قاعدة البيانات (الصلاحيات + checkout) على Supabase محلي داخل GitHub
+on:
+  pull_request:
+    paths: ['supabase/**']
+  push:
+    branches: [main]
+    paths: ['supabase/**']
+
+permissions:
+  contents: read
+
+jobs:
+  pgtap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start local Supabase (applies all migrations)
+        run: supabase start
+      - name: Run pgTAP tests
+        run: supabase test db
