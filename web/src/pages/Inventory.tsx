@@ -12,7 +12,7 @@ type Kind = 'ingredient' | 'product'
 type Item = { key: string; id: string; kind: Kind; name: string; unit: string; cost: number | null; min: number }
 type Stock = { branch_id: string; kind: Kind; ingredient_id: string | null; product_id: string | null; qty: number; avg_cost: number | null }
 type Move = { id: string; branch_id: string; kind: Kind; ingredient_id: string | null; product_id: string | null; delta: number; reason: string | null; note: string | null; created_at: string }
-type IngForm = { id: string | null; name: string; unit: string; cost: string; min: string; qty: string }
+type IngForm = { id: string | null; name: string; unit: string; min: string; qty: string }
 type Dialog =
   | { type: 'ingredient'; form: IngForm }
   | { type: 'qty'; item: Item; qty: string; note: string }
@@ -48,7 +48,7 @@ export default function Inventory() {
     if (!orgId || bLoading) return
     const ids = branchKey ? branchKey.split(',') : []
     const [g, p, pc, s] = await Promise.all([
-      supabase.from('ingredients').select('id, name, unit, cost, min_level').eq('org_id', orgId).eq('is_active', true).order('name'),
+      supabase.from('ingredients').select('id, name, unit, min_level').eq('org_id', orgId).eq('is_active', true).order('name'),
       supabase.from('products').select('id, name, min_level').eq('org_id', orgId).eq('track_stock', true).eq('is_active', true).order('name'),
       supabase.from('product_costs').select('product_id, unit_cost'),
       supabase.from('branch_stock').select('branch_id, kind, ingredient_id, product_id, qty, avg_cost').in('branch_id', ids),
@@ -57,7 +57,7 @@ export default function Inventory() {
     if (failed?.error) return setError('تعذّر تحميل المخزن: ' + failed.error.message)
     const costs = new Map((pc.data ?? []).map((x) => [x.product_id as string, Number(x.unit_cost)]))
     setItems([
-      ...(g.data ?? []).map((x): Item => ({ key: 'ingredient:' + x.id, id: x.id, kind: 'ingredient', name: x.name, unit: x.unit ?? '', cost: x.cost === null ? null : Number(x.cost), min: Number(x.min_level) })),
+      ...(g.data ?? []).map((x): Item => ({ key: 'ingredient:' + x.id, id: x.id, kind: 'ingredient', name: x.name, unit: x.unit ?? '', cost: null, min: Number(x.min_level) })),
       ...(p.data ?? []).map((x): Item => ({ key: 'product:' + x.id, id: x.id, kind: 'product', name: x.name, unit: 'قطعة', cost: costs.get(x.id) ?? null, min: Number(x.min_level) })),
     ])
     setStock((s.data ?? []) as Stock[])
@@ -132,11 +132,10 @@ export default function Inventory() {
       } else if (dlg.type === 'ingredient') {
         const x = dlg.form
         if (!x.name.trim() || !x.unit.trim()) throw new Error('أدخل اسم المكوّن والوحدة.')
-        const cost = Number(x.cost || 0)
         const min = Number(x.min || 0)
         const qty = Number(x.qty || 0)
-        if (!(cost >= 0 && min >= 0 && qty >= 0)) throw new Error('القيم السالبة غير مسموحة.')
-        const row = { name: x.name.trim(), unit: x.unit.trim(), cost, min_level: min }
+        if (!(min >= 0 && qty >= 0)) throw new Error('القيم السالبة غير مسموحة.')
+        const row = { name: x.name.trim(), unit: x.unit.trim(), min_level: min }
         const r = x.id
           ? await supabase.from('ingredients').update(row).eq('id', x.id).select('id').single()
           : await supabase.from('ingredients').insert({ ...row, org_id: orgId, is_active: true }).select('id').single()
@@ -174,7 +173,7 @@ export default function Inventory() {
   const byKey = new Map(items.map((i) => [i.key, i.name]))
   const branchName = new Map(branches.map((b) => [b.id, b.name]))
   const setIng = (form: IngForm, patch: Partial<IngForm>) => setDlg({ type: 'ingredient', form: { ...form, ...patch } })
-  const newIng = { id: null, name: '', unit: 'كجم', cost: '', min: '0', qty: '' }
+  const newIng = { id: null, name: '', unit: 'كجم', min: '0', qty: '' }
 
   return (
     <>
@@ -223,7 +222,7 @@ export default function Inventory() {
                     <button className="btn s o" disabled={!branchId} onClick={() => setDlg({ type: 'qty', item: i, qty: String(qtyOf(i)), note: '' })}>الرصيد</button>{' '}
                     <button className="btn s o" onClick={() => setDlg({ type: 'min', item: i, min: String(i.min) })}>الحد</button>{' '}
                     {i.kind === 'ingredient' && (
-                      <button className="btn s o" onClick={() => setDlg({ type: 'ingredient', form: { id: i.id, name: i.name, unit: i.unit, cost: String(i.cost ?? ''), min: String(i.min), qty: '' } })}>تعديل</button>
+                      <button className="btn s o" onClick={() => setDlg({ type: 'ingredient', form: { id: i.id, name: i.name, unit: i.unit, min: String(i.min), qty: '' } })}>تعديل</button>
                     )}{' '}
                     <button className="btn s o" onClick={() => void openLog(i)}>السجل</button>
                   </td>
@@ -264,10 +263,6 @@ export default function Inventory() {
                   <div>
                     <label>الوحدة</label>
                     <input value={dlg.form.unit} onChange={(e) => setIng(dlg.form, { unit: e.target.value })} />
-                  </div>
-                  <div>
-                    <label>تكلفة الوحدة</label>
-                    <input type="number" min="0" step="any" value={dlg.form.cost} onChange={(e) => setIng(dlg.form, { cost: e.target.value })} />
                   </div>
                   <div>
                     <label>حد التنبيه</label>
