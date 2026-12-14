@@ -1,14 +1,14 @@
 import { createClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 if (!url || !key) {
-  throw new Error('ملف .env ناقص: VITE_SUPABASE_URL و VITE_SUPABASE_PUBLISHABLE_KEY')
+  throw new Error('مفاتيح .env ناقصة: VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY')
 }
 
-// المفتاح Publishable آمن في المتصفح؛ الحماية الحقيقية من RLS.
-// لا تضع هنا أبداً sb_secret_ أو service_role.
+// RLS في المتصفح، الطبقة الحقيقية من الحماية هي RLS.
+// لا تضع أي sb_secret أو service_role.
 export const supabase = createClient(url, key, {
   auth: {
     persistSession: true,
