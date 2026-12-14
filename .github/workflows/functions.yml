@@ -30,10 +30,10 @@ jobs:
             supabase secrets set \
               SB_SECRET_KEY="$SB_SECRET_KEY" \
               SB_PUBLISHABLE_KEY="$SB_PUBLISHABLE_KEY" \
-              --yes --remote "$SUPABASE_PROJECT_ID"
+              --yes --remote="$SUPABASE_PROJECT_ID"
           else
             echo "skip: using built-in SUPABASE_* keys"
           fi
 
       - name: Deploy functions
-        run: supabase functions deploy --remote "$SUPABASE_PROJECT_ID" --use-api --yes
+        run: supabase functions deploy --remote="$SUPABASE_PROJECT_ID" --use-api --yes
