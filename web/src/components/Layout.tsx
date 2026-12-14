@@ -13,7 +13,7 @@ const NAV: NavItem[] = [
   { to: '/dashboard', icon: 'dash', label: 'لوحة التحكم' },
   { to: '/branches', icon: 'branch', label: 'الفروع' },
   { to: '/sellers', icon: 'staff', label: 'البائعون والأجهزة' },
-  { icon: 'inv', label: 'الفواتير' },
+  { to: '/invoices', icon: 'inv', label: 'الفواتير' },
   { icon: 'prod', label: 'المنتجات' },
   { icon: 'ing', label: 'المخزن' },
   { icon: 'buy', label: 'المشتريات' },
