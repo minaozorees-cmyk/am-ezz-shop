@@ -29,10 +29,10 @@ jobs:
         run: |
           if [ -n "$SB_SECRET_KEY" ] && [ -n "$SB_PUBLISHABLE_KEY" ]; then
             supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" \
-              SB_SECRET_KEY="$SB_SECRET_KEY" SB_PUBLISHABLE_KEY="$SB_PUBLISHABLE_KEY" --yes
+              SB_SECRET_KEY="$SB_SECRET_KEY" SB_PUBLISHABLE_KEY="$SB_PUBLISHABLE_KEY"
           else
             echo "skip: using built-in SUPABASE_* keys"
           fi
 
       - name: Deploy functions
-        run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID" --use-api
+        run: supabase functions deploy --remote "$SUPABASE_PROJECT_ID" --use-api --yes
