@@ -2,9 +2,19 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
+import { useTheme } from '../theme/ThemeContext'
+import { art } from '../lib/art'
+import { Icon, Logo } from '../lib/icons'
+
+const FEATURES: [string, string][] = [
+  ['pos', 'فواتير سريعة وطباعة فورية'],
+  ['up', 'حسابات وأرباح لحظية'],
+  ['staff', 'صلاحيات منفصلة للمالك والبائعين'],
+]
 
 export default function Login() {
   const { status, notice, signIn } = useAuth()
+  const { theme, toggle } = useTheme()
   const [email, setEmail] = useState(import.meta.env.VITE_OWNER_EMAIL ?? '')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
@@ -13,7 +23,7 @@ export default function Login() {
 
   if (status === 'signed_in') return <Navigate to="/dashboard" replace />
 
-  const checking = status === 'loading' // جارٍ التحقق من الجلسة/الصلاحية
+  const checking = status === 'loading'
   const message = error ?? notice
 
   async function onSubmit(e: FormEvent) {
@@ -27,46 +37,68 @@ export default function Login() {
   }
 
   return (
-    <main className="login">
-      <img className="logo" src={`${import.meta.env.BASE_URL}pwa-192x192.png`} alt="" width={84} height={84} />
-      <h1>عم عز</h1>
-      <p className="muted">تسجيل دخول المالك</p>
+    <div className="lg">
+      <div className="hero">
+        <div className="lo">
+          <span className="lm"><Logo /></span>
+          <b>عم عز</b>
+        </div>
+        <h1>سجق وكبدة وبرجر<br />وحساباتك دائماً مضبوطة</h1>
+        <div className="ph">
+          {['sausage', 'burger', 'liver'].map((k) => (
+            <img key={k} alt="" src={art(k)} />
+          ))}
+        </div>
+        <ul>
+          {FEATURES.map(([icon, text]) => (
+            <li key={text}><Icon name={icon} />{text}</li>
+          ))}
+        </ul>
+      </div>
 
-      <form className="card" onSubmit={onSubmit} noValidate>
-        <label htmlFor="email">البريد الإلكتروني</label>
-        <input
-          id="email"
-          type="email"
-          inputMode="email"
-          autoComplete="username"
-          dir="ltr"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+      <div className="lw">
+        <button type="button" className="tg tl" onClick={toggle} aria-label="الوضع الليلي أو النهاري">
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+        </button>
+        <form className="lb" onSubmit={onSubmit} noValidate>
+          <h2>أهلاً بك</h2>
+          <p className="mu">تسجيل دخول المالك</p>
 
-        <label htmlFor="password">كلمة المرور</label>
-        <div className="pw">
+          <label htmlFor="email">البريد الإلكتروني</label>
           <input
-            id="password"
-            type={show ? 'text' : 'password'}
-            autoComplete="current-password"
+            id="email"
+            type="email"
+            inputMode="email"
+            autoComplete="username"
             dir="ltr"
             required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
           />
-          <button type="button" className="link" onClick={() => setShow((v) => !v)}>
-            {show ? 'إخفاء' : 'إظهار'}
+
+          <label htmlFor="password">كلمة المرور</label>
+          <div className="pw">
+            <input
+              id="password"
+              type={show ? 'text' : 'password'}
+              autoComplete="current-password"
+              dir="ltr"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button type="button" className="link" onClick={() => setShow((v) => !v)}>
+              {show ? 'إخفاء' : 'إظهار'}
+            </button>
+          </div>
+
+          {message && <p className="alert" role="alert">{message}</p>}
+
+          <button className="btn big" type="submit" disabled={busy || checking || !email || !password}>
+            {busy ? 'جارٍ الدخول…' : checking ? 'جارٍ التحقق…' : 'دخول'}
           </button>
-        </div>
-
-        {message && <p className="alert" role="alert">{message}</p>}
-
-        <button className="btn" type="submit" disabled={busy || checking || !email || !password}>
-          {busy ? 'جارٍ الدخول…' : checking ? 'جارٍ التحقق…' : 'دخول'}
-        </button>
-      </form>
-    </main>
+        </form>
+      </div>
+    </div>
   )
 }
