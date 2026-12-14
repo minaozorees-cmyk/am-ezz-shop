@@ -1,25 +1,18 @@
-# إعدادات Supabase CLI (للتشغيل المحلي والـ CI).
-# مهم: على مشروع Supabase المستضاف تُضبط نفس الإعدادات من اللوحة (انظر docs/PHASE1.md).
 project_id = "am-ezz-shop"
 
-[api]
-enabled = true
-port = 54321
-schemas = ["public"]
-extra_search_path = ["public", "extensions"]
-max_rows = 1000
+# المفاتيح الجديدة (sb_publishable_/sb_secret_) ليست JWT، فنوقف فحص الـ JWT في البوابة
+# ونتحقق داخل الكود (requireOwner في _shared/mod.ts).
+[functions.create-seller]
+verify_jwt = false
 
-[db]
-port = 54322
-major_version = 15
+[functions.set-pin]
+verify_jwt = false
 
-[auth]
-enabled = true
-site_url = "https://minaozorees-cmyk.github.io/am-ezz-shop/"
-additional_redirect_urls = ["http://localhost:5173"]
-# لا تسجيل ذاتي: الحسابات يُنشئها مدير المنصة أو المالك فقط
-enable_signup = false
+[functions.start-device-link]
+verify_jwt = false
 
-[auth.email]
-enable_signup = false
-enable_confirmations = false
+[functions.register-device]
+verify_jwt = false
+
+[functions.verify-pin-login]
+verify_jwt = false
