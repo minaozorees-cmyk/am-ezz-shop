@@ -1,3 +1,5 @@
+import { callFn, fnMessage } from './fn'
+
 export type NewSeller = {
   displayName: string
   branchId: string
@@ -7,11 +9,7 @@ export type NewSeller = {
 
 export type CreateSellerResult = { ok: true } | { ok: false; message: string }
 
-// مؤقت: إنشاء البائع يحتاج Edge Function (حساب Auth + عضوية + PIN) وسيُبنى في الخطوة القادمة.
-// وقتها يُستبدل الجسم بـ: supabase.functions.invoke('create-seller', { body: input })
-export async function createSeller(_input: NewSeller): Promise<CreateSellerResult> {
-  return {
-    ok: false,
-    message: 'إضافة البائع تحتاج Edge Function وستُفعَّل في الخطوة القادمة. لم يتم إنشاء أي حساب.',
-  }
+export async function createSeller(input: NewSeller): Promise<CreateSellerResult> {
+  const r = await callFn('create-seller', input)
+  return r.ok ? { ok: true } : { ok: false, message: fnMessage(r.error) }
 }
