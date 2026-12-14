@@ -1,29 +1,46 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { RequireAuth } from './routes/RequireAuth'
 import { RequireOwner } from './routes/RequireOwner'
-import Layout from './components/Layout'
+import AppShell from './components/AppShell'
+import { useAuth } from './auth/useAuth'
 import Login from './pages/Login'
+import PinLogin from './pages/PinLogin'
+import LinkDevice from './pages/LinkDevice'
 import POS from './pages/POS'
+import MyInvoices from './pages/MyInvoices'
 import Dashboard from './pages/Dashboard'
 import Branches from './pages/Branches'
 import Sellers from './pages/Sellers'
+
+// أي مسار غير معروف: المالك للوحة التحكم، والبائع/المدير لنقطة البيع
+function HomeRedirect() {
+  const { isOwner } = useAuth()
+  return <Navigate to={isOwner ? '/dashboard' : '/pos'} replace />
+}
 
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/pin" element={<PinLogin />} />
+      <Route path="/link" element={<LinkDevice />} />
 
-      {/* كل ما بداخل RequireOwner محمي للمالك فقط، وبداخل Layout (القائمة الجانبية + الشريط العلوي) */}
-      <Route element={<RequireOwner />}>
-        <Route element={<Layout />}>
+      {/* كل ما بداخل RequireAuth لأعضاء فعّالين فقط (مالك/مدير/بائع) */}
+      <Route element={<RequireAuth />}>
+        <Route element={<AppShell />}>
           <Route path="/pos" element={<POS />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/branches" element={<Branches />} />
-          <Route path="/sellers" element={<Sellers />} />
-          {/* القادم: /invoices  /products  /inventory  /purchases  /expenses ... */}
-        </Route>
-      </Route>
+          <Route path="/invoices" element={<MyInvoices />} />
 
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          {/* المالك فقط */}
+          <Route element={<RequireOwner />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/branches" element={<Branches />} />
+            <Route path="/sellers" element={<Sellers />} />
+            {/* القادم: /products  /inventory  /purchases  /expenses ... */}
+          </Route>
+        </Route>
+        <Route path="*" element={<HomeRedirect />} />
+      </Route>
     </Routes>
   )
 }
