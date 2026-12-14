@@ -29,7 +29,7 @@ jobs:
         run: |
           if [ -n "$SB_SECRET_KEY" ] && [ -n "$SB_PUBLISHABLE_KEY" ]; then
             supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" \
-              SB_SECRET_KEY="$SB_SECRET_KEY" SB_PUBLISHABLE_KEY="$SB_PUBLISHABLE_KEY"
+              SB_SECRET_KEY="$SB_SECRET_KEY" SB_PUBLISHABLE_KEY="$SB_PUBLISHABLE_KEY" --yes
           else
             echo "skip: using built-in SUPABASE_* keys"
           fi
