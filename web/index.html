@@ -11,6 +11,44 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
     <title>عم عز</title>
+    <!-- شاشة أخطاء التشغيل: لازم تفضل قبل سكربت التطبيق -->
+    <script>
+      (function () {
+        function show(text) {
+          var box = document.getElementById('err-overlay')
+          if (!box) {
+            box = document.createElement('pre')
+            box.id = 'err-overlay'
+            box.dir = 'ltr'
+            box.style.cssText =
+              'position:fixed;inset:0;z-index:2147483647;margin:0;padding:16px;overflow:auto;' +
+              'background:#fff;color:#b91c1c;font:13px/1.6 monospace;white-space:pre-wrap;' +
+              'word-break:break-word;text-align:left;user-select:text'
+            box.textContent = 'خطأ في تشغيل التطبيق - صوّر الشاشة دي وابعتها'
+            ;(document.body || document.documentElement).appendChild(box)
+          }
+          box.textContent += '\n\n' + text
+        }
+        window.__showError = show
+        window.addEventListener(
+          'error',
+          function (e) {
+            var t = e.target
+            if (t && t.tagName === 'SCRIPT') return show('فشل تحميل الملف: ' + t.src)
+            if (t && t !== window) return // صور وخطوط
+            show((e.error && e.error.stack) || e.message + ' @ ' + e.filename + ':' + e.lineno)
+          },
+          true,
+        )
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e.reason
+          // لا نغطي الشاشة لو التطبيق شغال فعلاً (مثلاً انقطاع النت)
+          var root = document.getElementById('root')
+          if (root && root.childElementCount) return console.error(r)
+          show((r && (r.message + '\n' + r.stack)) || String(r))
+        })
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
