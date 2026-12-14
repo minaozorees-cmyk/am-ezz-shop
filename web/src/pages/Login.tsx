@@ -6,6 +6,7 @@ import { useTheme } from '../theme/ThemeContext'
 import { art } from '../lib/art'
 import { Icon, Logo } from '../lib/icons'
 import { getDevice } from '../lib/device'
+import { BUILD } from '../lib/build'
 
 const FEATURES: [string, string][] = [
   ['pos', 'فواتير سريعة وطباعة فورية'],
@@ -63,7 +64,7 @@ export default function Login() {
         </button>
         <form className="lb" onSubmit={onSubmit} noValidate>
           <h2>أهلاً بك</h2>
-          <p className="mu">تسجيل دخول المالك</p>
+          <p className="mu">تسجيل دخول المالك · {BUILD}</p>
 
           <label htmlFor="email">البريد الإلكتروني</label>
           <input
