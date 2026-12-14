@@ -4,6 +4,8 @@ import { BranchProvider } from '../branch/BranchProvider'
 import { useBranch } from '../branch/BranchContext'
 import { useTheme } from '../theme/ThemeContext'
 import { Icon, Logo } from '../lib/icons'
+import { BUILD } from '../lib/build'
+import Layout from './Layout'
 
 function Shell() {
   const { membership, signOut } = useAuth()
@@ -20,7 +22,7 @@ function Shell() {
           <span className="lm sm"><Logo /></span>
           <div>
             <b>{name}</b>
-            <small>{roleText}{branchName ? ` · ${branchName}` : ''}</small>
+            <small>{roleText}{branchName ? ` · ${branchName}` : ''} · {BUILD}</small>
           </div>
         </div>
         <nav className="sx-nav" aria-label="التنقل">
@@ -42,6 +44,9 @@ function Shell() {
 }
 
 export default function SellerShell() {
+  const { isOwner } = useAuth()
+  // حماية إضافية: المالك لا يرى واجهة البائع أبداً
+  if (isOwner) return <Layout />
   return (
     <BranchProvider>
       <Shell />

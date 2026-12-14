@@ -4,6 +4,7 @@ import { BranchProvider } from '../branch/BranchProvider'
 import { useBranch } from '../branch/BranchContext'
 import { useTheme } from '../theme/ThemeContext'
 import { Icon, Logo } from '../lib/icons'
+import { BUILD } from '../lib/build'
 
 type NavItem = { to?: string; icon: string; label: string }
 
@@ -72,7 +73,7 @@ function Shell() {
         <header className="top">
           <div>
             <b>عم عز</b>
-            <small>{today}</small>
+            <small>{today} · {BUILD}</small>
           </div>
           <div className="tr">
             <select

@@ -4,6 +4,7 @@ import SellerShell from './SellerShell'
 
 // المالك: القائمة الكاملة. البائع/المدير: شريط بسيط (نقطة البيع + فواتيري).
 export default function AppShell() {
-  const { isOwner } = useAuth()
-  return isOwner ? <Layout /> : <SellerShell />
+  const { membership } = useAuth()
+  const isStaff = membership?.role === 'seller' || membership?.role === 'manager'
+  return isStaff ? <SellerShell /> : <Layout />
 }
