@@ -37,8 +37,8 @@ jobs:
         run: npm run build
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
-          VITE_SUPABASE_URL: "https://cqqxqmncyisfrkozjyyr.supabase.co"
-          VITE_SUPABASE_ANON_KEY: "sb_publishable_Fn-Nl5f7GwaRygPR6_fKIQ_BfoooCQ4"
+          VITE_SUPABASE_URL: https://cqqxqmncyisfrkozjyyr.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fn-Nl5f7GwaRygPR6_fKIQ_BfoooCQ4
 
       - uses: actions/upload-pages-artifact@v3
         with:
