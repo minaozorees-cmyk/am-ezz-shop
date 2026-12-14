@@ -5,6 +5,9 @@ import { supabase } from '../lib/supabase'
 import { AuthContext } from './AuthContext'
 import type { AuthState, AuthStatus, Membership } from './AuthContext'
 
+const SESSION_CHECK_MS = 60_000
+const REVOKED_MSG = 'انتهت الجلسة أو تم إيقاف هذا الجهاز أو الحساب. اطلب من المالك المساعدة.'
+
 function arabicAuthError(err: { message: string; status?: number; code?: string }): string {
   const m = err.message.toLowerCase()
   if (m.includes('invalid login credentials')) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
@@ -34,8 +37,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  // 2) عند وجود مستخدم: جلب عضويته والتأكد أنه owner.
-  //    RLS يقيّد النتائج، ونضيف user_id = auth.uid صراحةً. بدون select('*').
+  const endSession = useCallback(async (reason?: string) => {
+    if (reason) setNotice(reason)
+    await supabase.auth.signOut() // يطلق SIGNED_OUT فيرجع لشاشة الدخول
+  }, [])
+
+  // 2) عند وجود مستخدم: جلب عضويته الفعّالة (مالك أو مدير أو بائع).
+  //    للبائع نتأكد أن جلسته مربوطة بجهاز فعّال. RLS يقيّد النتائج. بدون select('*').
   const userId = session?.user.id ?? null
   useEffect(() => {
     if (!userId) return
@@ -46,8 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .select('id, org_id, branch_id, role, display_name')
       .eq('user_id', userId)
       .eq('is_active', true)
-      .eq('role', 'owner')
-      .limit(1)
+      .limit(5)
       .then(async ({ data, error }) => {
         if (cancelled) return
         if (error) {
@@ -55,11 +62,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus('error')
           return
         }
-        const m = (data?.[0] as Membership | undefined) ?? null
+        const rows = (data ?? []) as Membership[]
+        const m = rows.find((r) => r.role === 'owner') ?? rows[0] ?? null
         if (!m) {
-          setNotice('هذا الحساب ليس حساب مالك.')
-          await supabase.auth.signOut() // يطلق SIGNED_OUT فيرجع للدخول
+          setNotice('هذا الحساب غير مفعّل.')
+          await supabase.auth.signOut()
           return
+        }
+        if (m.role !== 'owner') {
+          const { data: alive, error: aErr } = await supabase.rpc('session_alive')
+          if (cancelled) return
+          // لو فشل السؤال بسبب الاتصال نكمل (وضع أوفلاين)، وإلا false = جلسة منتهية
+          if (!aErr && alive === false) {
+            await endSession(REVOKED_MSG)
+            return
+          }
         }
         setMembership(m)
         setNotice(null)
@@ -68,7 +85,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [userId, attempt])
+  }, [userId, attempt, endSession])
+
+  // 3) البائع/المدير: فحص دوري + عند العودة للتطبيق، حتى يتوقف فور إلغاء الجهاز.
+  const nonOwner = status === 'signed_in' && membership !== null && membership.role !== 'owner'
+  useEffect(() => {
+    if (!nonOwner) return
+    let stopped = false
+    const check = async () => {
+      if (stopped || !navigator.onLine) return
+      const { data, error } = await supabase.rpc('session_alive')
+      if (!stopped && !error && data === false) await endSession(REVOKED_MSG)
+    }
+    const timer = window.setInterval(() => void check(), SESSION_CHECK_MS)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void check()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onVisible)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onVisible)
+    }
+  }, [nonOwner, endSession])
 
   const signIn = useCallback(async (email: string, password: string) => {
     setNotice(null)
@@ -76,15 +117,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return error ? arabicAuthError(error) : null
   }, [])
 
-  const signOut = useCallback(async () => {
-    setNotice(null)
-    await supabase.auth.signOut()
-  }, [])
+  const signOut = useCallback(
+    async (reason?: string) => {
+      setNotice(null)
+      if (membership && membership.role !== 'owner') {
+        // أنهِ ربط الجلسة بالجهاز (best effort)، ثم اخرج
+        await supabase.rpc('end_device_session')
+      }
+      await endSession(reason)
+    },
+    [membership, endSession],
+  )
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
   const value = useMemo<AuthState>(
-    () => ({ status, session, membership, notice, signIn, signOut, retry }),
+    () => ({
+      status, session, membership, notice, signIn, signOut, retry,
+      isOwner: membership?.role === 'owner',
+    }),
     [status, session, membership, notice, signIn, signOut, retry],
   )
 
