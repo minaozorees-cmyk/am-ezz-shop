@@ -1,0 +1,114 @@
+import { NavLink, Outlet } from 'react-router-dom'
+import { useAuth } from '../auth/useAuth'
+import { BranchProvider } from '../branch/BranchProvider'
+import { useBranch } from '../branch/BranchContext'
+import { useTheme } from '../theme/ThemeContext'
+import { Icon, Logo } from '../lib/icons'
+
+type NavItem = { to?: string; icon: string; label: string }
+
+// العناصر بدون `to` صفحاتها قادمة في المراحل التالية
+const NAV: NavItem[] = [
+  { to: '/pos', icon: 'pos', label: 'نقطة البيع' },
+  { to: '/dashboard', icon: 'dash', label: 'لوحة التحكم' },
+  { to: '/branches', icon: 'branch', label: 'الفروع' },
+  { to: '/sellers', icon: 'staff', label: 'البائعون والأجهزة' },
+  { icon: 'inv', label: 'الفواتير' },
+  { icon: 'prod', label: 'المنتجات' },
+  { icon: 'ing', label: 'المخزن' },
+  { icon: 'buy', label: 'المشتريات' },
+  { icon: 'exp', label: 'المصروفات' },
+  { icon: 'acc', label: 'الحسابات' },
+]
+
+function Shell() {
+  const { membership, session, signOut } = useAuth()
+  const { theme, toggle } = useTheme()
+  const { activeBranches, branchId, setBranchId } = useBranch()
+
+  const name = membership?.display_name || session?.user.email || 'المالك'
+  const today = new Date().toLocaleDateString('ar-EG', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+
+  return (
+    <div className="app">
+      <nav className="side">
+        <div className="brand">
+          <span className="lm"><Logo /></span>
+          <div>
+            عم عز
+            <small>إدارة المبيعات والحسابات</small>
+          </div>
+        </div>
+
+        <div className="nv">
+          {NAV.map((n) =>
+            n.to ? (
+              <NavLink key={n.label} to={n.to} className={({ isActive }) => 'n' + (isActive ? ' on' : '')}>
+                <Icon name={n.icon} />
+                <span>{n.label}</span>
+              </NavLink>
+            ) : (
+              <button key={n.label} type="button" className="n soon" disabled title="قريبًا">
+                <Icon name={n.icon} />
+                <span>{n.label}</span>
+              </button>
+            ),
+          )}
+        </div>
+
+        <div className="sp" />
+        <button type="button" className="n" onClick={() => void signOut()}>
+          <Icon name="out" />
+          <span>تسجيل الخروج</span>
+        </button>
+      </nav>
+
+      <main className="main">
+        <header className="top">
+          <div>
+            <b>عم عز</b>
+            <small>{today}</small>
+          </div>
+          <div className="tr">
+            <select
+              className="fs"
+              aria-label="الفرع"
+              value={branchId ?? ''}
+              onChange={(e) => setBranchId(e.target.value || null)}
+            >
+              <option value="">كل الفروع</option>
+              {activeBranches.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+            <button type="button" className="tg" onClick={toggle} aria-label="الوضع الليلي أو النهاري">
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+            </button>
+            <div className="chip">
+              <i>{name.charAt(0)}</i>
+              <span>
+                {name}
+                <small>المالك</small>
+              </span>
+            </div>
+          </div>
+        </header>
+
+        <Outlet />
+      </main>
+    </div>
+  )
+}
+
+export default function Layout() {
+  return (
+    <BranchProvider>
+      <Shell />
+    </BranchProvider>
+  )
+}
