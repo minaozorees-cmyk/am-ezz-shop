@@ -11,6 +11,7 @@ import MyInvoices from './pages/MyInvoices'
 import Dashboard from './pages/Dashboard'
 import Branches from './pages/Branches'
 import Sellers from './pages/Sellers'
+import Products from './pages/Products'
 
 // أي مسار غير معروف: المالك للوحة التحكم، والبائع/المدير لنقطة البيع
 function HomeRedirect() {
@@ -36,7 +37,8 @@ export default function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/branches" element={<Branches />} />
             <Route path="/sellers" element={<Sellers />} />
-            {/* القادم: /products  /inventory  /purchases  /expenses ... */}
+            <Route path="/products" element={<Products />} />
+            {/* القادم: /inventory  /purchases  /expenses ... */}
           </Route>
         </Route>
         <Route path="*" element={<HomeRedirect />} />
