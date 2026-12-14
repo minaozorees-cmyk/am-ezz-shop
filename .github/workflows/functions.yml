@@ -27,8 +27,10 @@ jobs:
       - name: Set custom key secrets (optional)
         run: |
           if [ -n "$SB_SECRET_KEY" ] && [ -n "$SB_PUBLISHABLE_KEY" ]; then
-            supabase secrets set --remote "$SUPABASE_PROJECT_ID" --yes \
-              SB_SECRET_KEY="$SB_SECRET_KEY" SB_PUBLISHABLE_KEY="$SB_PUBLISHABLE_KEY"
+            supabase secrets set \
+              SB_SECRET_KEY="$SB_SECRET_KEY" \
+              SB_PUBLISHABLE_KEY="$SB_PUBLISHABLE_KEY" \
+              --yes --remote "$SUPABASE_PROJECT_ID"
           else
             echo "skip: using built-in SUPABASE_* keys"
           fi
