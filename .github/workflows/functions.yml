@@ -24,11 +24,10 @@ jobs:
         with:
           version: latest
 
-      # اختياري: فقط لو المفاتيح القديمة معطّلة في المشروع
       - name: Set custom key secrets (optional)
         run: |
           if [ -n "$SB_SECRET_KEY" ] && [ -n "$SB_PUBLISHABLE_KEY" ]; then
-            supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" \
+            supabase secrets set --remote "$SUPABASE_PROJECT_ID" --yes \
               SB_SECRET_KEY="$SB_SECRET_KEY" SB_PUBLISHABLE_KEY="$SB_PUBLISHABLE_KEY"
           else
             echo "skip: using built-in SUPABASE_* keys"
