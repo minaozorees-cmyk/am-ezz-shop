@@ -30,7 +30,10 @@ const CE: Record<string, string> = {
   حلويات: '🍫', بطاطس: '🍟', وجبات: '🍝', مشروبات: '🥤', إضافات: '🥣',
 }
 
-function checkoutError(err: { code?: string; message: string }): string {
+function checkoutError(err: { code?: string; message: string; hint?: string }): string {
+  if (err.message === 'discount_limit_exceeded')
+    return `الخصم أكبر من الحد المسموح لك (${err.hint ?? ''}% من إجمالي الفاتورة).`
+  if (err.message.includes('device session')) return 'هذا الجهاز غير مفعّل أو انتهت الجلسة. سجّل الدخول من جديد.'
   if (err.code === '42501') return 'ليس لديك صلاحية البيع في هذا الفرع.'
   if (err.code === '22023') return 'بيانات الفاتورة غير صالحة أو الفرع متوقف.'
   if (err.code === '28000') return 'انتهت الجلسة، سجّل الدخول من جديد.'

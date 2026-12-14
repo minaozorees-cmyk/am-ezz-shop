@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { useTheme } from '../theme/ThemeContext'
 import { art } from '../lib/art'
 import { Icon, Logo } from '../lib/icons'
+import { getDevice } from '../lib/device'
 
 const FEATURES: [string, string][] = [
   ['pos', 'فواتير سريعة وطباعة فورية'],
@@ -13,7 +14,7 @@ const FEATURES: [string, string][] = [
 ]
 
 export default function Login() {
-  const { status, notice, signIn } = useAuth()
+  const { status, notice, signIn, isOwner } = useAuth()
   const { theme, toggle } = useTheme()
   const [email, setEmail] = useState(import.meta.env.VITE_OWNER_EMAIL ?? '')
   const [password, setPassword] = useState('')
@@ -21,7 +22,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (status === 'signed_in') return <Navigate to="/dashboard" replace />
+  if (status === 'signed_in') return <Navigate to={isOwner ? '/dashboard' : '/pos'} replace />
 
   const checking = status === 'loading'
   const message = error ?? notice
@@ -98,6 +99,11 @@ export default function Login() {
             {busy ? 'جارٍ الدخول…' : checking ? 'جارٍ التحقق…' : 'دخول'}
           </button>
         </form>
+        <p className="alt">
+          <Link to={getDevice() ? '/pin' : '/link'} className="inline small">
+            {getDevice() ? 'دخول البائع بالرقم السري' : 'ربط هذا الجهاز كجهاز بائع'}
+          </Link>
+        </p>
       </div>
     </div>
   )
