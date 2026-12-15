@@ -8,6 +8,9 @@ import PinLogin from './pages/PinLogin'
 import LinkDevice from './pages/LinkDevice'
 import POS from './pages/POS'
 import MyInvoices from './pages/MyInvoices'
+import Invoices from './pages/Invoices'
+import Expenses from './pages/Expenses'
+import Accounts from './pages/Accounts'
 import Dashboard from './pages/Dashboard'
 import Branches from './pages/Branches'
 import Sellers from './pages/Sellers'
@@ -21,6 +24,12 @@ function HomeRedirect() {
   return <Navigate to={isOwner ? '/dashboard' : '/pos'} replace />
 }
 
+// المالك يرى كل الفواتير، والبائع/المدير فواتير اليوم
+function InvoicesRoute() {
+  const { isOwner } = useAuth()
+  return isOwner ? <Invoices /> : <MyInvoices />
+}
+
 export default function App() {
   return (
     <Routes>
@@ -32,7 +41,7 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
           <Route path="/pos" element={<POS />} />
-          <Route path="/invoices" element={<MyInvoices />} />
+          <Route path="/invoices" element={<InvoicesRoute />} />
 
           {/* المالك فقط */}
           <Route element={<RequireOwner />}>
@@ -42,7 +51,8 @@ export default function App() {
             <Route path="/products" element={<Products />} />
             <Route path="/inventory" element={<Inventory />} />
             <Route path="/purchases" element={<Purchases />} />
-            {/* القادم: /expenses ... */}
+            <Route path="/expenses" element={<Expenses />} />
+            <Route path="/accounts" element={<Accounts />} />
           </Route>
         </Route>
         <Route path="*" element={<HomeRedirect />} />
