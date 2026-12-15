@@ -1,6 +1,8 @@
 // تصدير CSV متوافق مع Excel العربي: UTF-8 مع BOM وأسطر CRLF.
 export type CsvCell = string | number | null | undefined
-export type CsvSection = { title?: string; headers: string[]; rows: CsvCell[][] }
+export type CellFmt = 'text' | 'money' | 'int' | 'pct' | 'qty'
+// totals/fmts تستخدمها صيغة xlsx فقط (CSV يتجاهلها ويبقى كما هو)
+export type CsvSection = { title?: string; headers: string[]; rows: CsvCell[][]; totals?: CsvCell[]; fmts?: CellFmt[] }
 
 // خلية نصية تبدأ بهذه الرموز قد تُفسَّر كمعادلة في Excel (حقن صيغ)، فنسبقها بفاصلة علوية
 const FORMULA = /^[=+\-@\t\r]/
@@ -30,7 +32,10 @@ export function buildCsv(meta: [string, string][], sections: CsvSection[]): stri
 }
 
 export function downloadCsv(filename: string, meta: [string, string][], sections: CsvSection[]) {
-  const blob = new Blob([buildCsv(meta, sections)], { type: 'text/csv;charset=utf-8' })
+  saveBlob(filename, new Blob([buildCsv(meta, sections)], { type: 'text/csv;charset=utf-8' }))
+}
+
+export function saveBlob(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
