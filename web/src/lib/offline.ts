@@ -10,14 +10,18 @@ export type PendingSale = {
   status: 'pending' | 'failed'; retryCount: number; lastError?: string
 }
 export const QUEUE_EVENT = 'am-queue'
+export const SYNCED_EVENT = 'am-synced'
 
 const db = () =>
-  openDB('am-offline', 1, {
-    upgrade(d) {
-      const s = d.createObjectStore('pendingSales', { keyPath: 'id' })
-      s.createIndex('createdAt', 'createdAt')
-      s.createIndex('status', 'status')
-      for (const name of ['cachedCatalog', 'cachedBranches', 'cachedMember']) d.createObjectStore(name)
+  openDB('am-offline', 2, {
+    upgrade(d, old) {
+      if (old < 1) {
+        const s = d.createObjectStore('pendingSales', { keyPath: 'id' })
+        s.createIndex('createdAt', 'createdAt')
+        s.createIndex('status', 'status')
+        for (const name of ['cachedCatalog', 'cachedBranches', 'cachedMember']) d.createObjectStore(name)
+      }
+      if (old < 2) d.createObjectStore('deletedSales', { keyPath: 'id' })
     },
   })
 
@@ -50,24 +54,52 @@ export async function sendSale(payload: SalePayload) {
   return supabase.rpc('checkout', { p: payload }).abortSignal(AbortSignal.timeout(12000))
 }
 
-function explain(e: { code: string; message: string; hint?: string }) {
-  if (e.message === 'discount_limit_exceeded') return `الخصم أكبر من المسموح (${e.hint ?? ''}%)`
+function explain(e: { code: string; message: string; hint?: string }, sale: PendingSale) {
+  if (e.message === 'discount_limit_exceeded') {
+    const sub = sale.payload.items.reduce((t, i) => t + i.price * i.qty, 0)
+    const pct = sub ? Math.round((sale.payload.discount / sub) * 100) : 0
+    return `الخصم ${pct}% أكبر من المسموح ${e.hint ?? ''}%`
+  }
   if (e.code === '28000') return 'انتهت الجلسة. سجّل الدخول ثم أعد المحاولة'
-  if (e.code === '42501') return 'الجهاز أو الجلسة غير مفعّلة. أعد المحاولة بعد الدخول'
+  if (e.message.includes('device session')) return 'الجهاز غير مفعّل أو انتهت جلسته. أعد ربط الجهاز أو سجّل الدخول ثم أعد المحاولة'
+  if (e.code === '42501') return 'ليس لديك صلاحية البيع في هذا الفرع'
   if (e.message.includes('unknown')) return 'صنف أو نوع في الفاتورة تم حذفه أو إيقافه'
+  if (e.message.includes('branch')) return 'الفرع غير موجود أو متوقف'
   return e.message
 }
 
+// إعادة محاولة يدوية: تصفّر العدّاد وتعيد الفاتورة للطابور
+export async function resetSale(id: string) {
+  const d = await db()
+  const s = (await d.get('pendingSales', id)) as PendingSale | undefined
+  if (s) await d.put('pendingSales', { ...s, status: 'pending', retryCount: 0, lastError: undefined })
+  changed()
+}
+
+// حذف فاتورة فاشلة نهائياً مع حفظ سجل محلي بالسبب
+export async function deleteFailed(id: string, reason: string) {
+  const d = await db()
+  const s = (await d.get('pendingSales', id)) as PendingSale | undefined
+  if (!s || s.status !== 'failed') return false
+  const tx = d.transaction(['pendingSales', 'deletedSales'], 'readwrite')
+  await tx.objectStore('deletedSales').put({ ...s, reason, deletedAt: Date.now() })
+  await tx.objectStore('pendingSales').delete(id)
+  await tx.done
+  changed()
+  return true
+}
+
 let running = false
-// يرفع فواتير المستخدم الحالي فقط، لأن السيرفر يسجّلها باسم صاحب الجلسة
-export async function syncPending(userId: string) {
-  const result = { done: [] as string[], failed: 0, offline: false }
+// يرفع فواتير المستخدم الحالي المعلّقة فقط (الفاشلة لا تُعاد تلقائياً)، لأن السيرفر يسجّلها باسم صاحب الجلسة
+export async function syncPending(userId: string, onlyId?: string) {
+  const result = { done: [] as string[], failed: 0, errors: 0, offline: false }
   if (running) return result
   running = true
   try {
     const { data } = await supabase.auth.getSession()
     if (data.session?.user.id !== userId) return { ...result, offline: true }
     for (const sale of await listPending(userId)) {
+      if (onlyId ? sale.id !== onlyId : sale.status !== 'pending') continue
       const { data: res, error, status } = await sendSale(sale.payload)
       if (!error) {
         await (await db()).delete('pendingSales', sale.id)
@@ -78,15 +110,18 @@ export async function syncPending(userId: string) {
       } else {
         const retryCount = sale.retryCount + 1
         const permanent = ['22023', '42501', '28000'].includes(error.code)
+        const failed = permanent || retryCount >= 3
         await (await db()).put('pendingSales', {
-          ...sale, retryCount, lastError: explain(error), status: permanent || retryCount >= 3 ? 'failed' : 'pending',
+          ...sale, retryCount, lastError: explain(error, sale), status: failed ? 'failed' : 'pending',
         })
-        result.failed++
+        result.errors++
+        if (failed) result.failed++
       }
     }
   } finally {
     running = false
     changed()
   }
+  if (result.done.length) window.dispatchEvent(new Event(SYNCED_EVENT))
   return result
 }
