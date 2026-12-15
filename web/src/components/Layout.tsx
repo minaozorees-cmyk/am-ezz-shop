@@ -21,6 +21,7 @@ const NAV: NavItem[] = [
   { to: '/purchases', icon: 'buy', label: 'المشتريات' },
   { to: '/expenses', icon: 'exp', label: 'المصروفات' },
   { to: '/accounts', icon: 'acc', label: 'الحسابات' },
+  { to: '/reports', icon: 'rep', label: 'التقارير' },
 ]
 
 function Shell() {
