@@ -1,2 +1,2 @@
 // رقم الإصدار الظاهر في الواجهة، للتأكد من أن النسخة المنشورة هي الأحدث
-export const BUILD = 'inventory-2'
+export const BUILD = 'purchases-1'
