@@ -70,7 +70,10 @@ export async function requireOwner(req: Request): Promise<OwnerCtx | Response> {
     .eq('role', 'owner')
     .eq('is_active', true)
     .limit(1)
-  if (mErr) return json({ ok: false, error: 'server_error' }, 500)
+  if (mErr) {
+    console.error('requireOwner memberships', mErr.message)
+    return json({ ok: false, error: 'server_error', detail: mErr.message }, 500)
+  }
   if (!m || m.length === 0) return json({ ok: false, error: 'forbidden' }, 403)
   return { db, userId: u.user.id, orgId: m[0].org_id as string }
 }
