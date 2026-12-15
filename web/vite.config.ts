@@ -33,6 +33,11 @@ export default defineConfig({
         // خطوط Google (IBM Plex Sans Arabic / Cairo) تُخزَّن لتعمل بدون إنترنت
         runtimeCaching: [
           {
+            urlPattern: /\/storage\/v1\/object\/public\//i,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'product-images', expiration: { maxEntries: 200 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'google-fonts-css' },
