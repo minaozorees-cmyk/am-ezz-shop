@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase'
 import { f, payLabel, startOfToday } from '../lib/format'
 import { PageHeader } from '../components/PageHeader'
 import { Splash } from '../components/Splash'
+import { voidSale } from '../lib/voidSale'
+import { useToast } from '../toast/ToastContext'
 
 type SaleRow = {
   id: string
@@ -18,7 +20,8 @@ type SaleRow = {
 
 // فواتير اليوم: البائع يرى فواتيره، والمدير فواتير فرعه (حسب RLS).
 export default function MyInvoices() {
-  const { session, isOwner } = useAuth()
+  const { session, isOwner, membership } = useAuth()
+  const toast = useToast()
   const { branchId, loading: bLoading } = useBranch()
   const [rows, setRows] = useState<SaleRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -45,6 +48,13 @@ export default function MyInvoices() {
   useEffect(() => {
     void load()
   }, [load])
+
+  const cancel = async (r: SaleRow) => {
+    const result = await voidSale(r.id, r.seq_no)
+    if (!result) return
+    toast(result)
+    void load()
+  }
 
   if (bLoading || loading) return <Splash />
   if (!branchId)
@@ -78,7 +88,7 @@ export default function MyInvoices() {
               {rows.map((r) => (
                 <li key={r.id} className="item">
                   <div>
-                    <p className="title">فاتورة #{r.seq_no}</p>
+                    <p className="title" style={r.status === 'void' ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>فاتورة #{r.seq_no}</p>
                     <p className="muted small">
                       {new Date(r.sold_at).toLocaleTimeString('ar-EG', { timeStyle: 'short' })} · {payLabel[r.payment] ?? r.payment}
                       {Number(r.discount) > 0 ? ` · خصم ${f(Number(r.discount))}` : ''}
@@ -87,6 +97,9 @@ export default function MyInvoices() {
                   <div className="inv-end">
                     <b>{f(Number(r.total))}</b>
                     {r.status !== 'active' && <span className="pill off">ملغاة</span>}
+                    {membership?.role === 'manager' && r.status === 'active' && (
+                      <button className="btn btn-sm btn-ghost" onClick={() => void cancel(r)}>إلغاء</button>
+                    )}
                   </div>
                 </li>
               ))}
