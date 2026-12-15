@@ -1,0 +1,21 @@
+name: Keep Supabase alive
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping
+        env:
+          KEY: sb_publishable_Fn-Nl5f7GwaRygPR6_fKIQ_BfoooCQ4
+        run: |
+          curl --fail-with-body -sS --retry 3 --max-time 30 -X POST \
+            "https://cqqxqmncyisfrkozjyyr.supabase.co/rest/v1/rpc/ping" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            -H "Content-Type: application/json" -d '{}'
