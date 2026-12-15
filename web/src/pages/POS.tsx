@@ -1,3 +1,6 @@
+import { PendingBar } from '../components/PendingBar'
+import { getDevice } from '../lib/device'
+import { isNetworkError, queueSale, sendSale, type SalePayload } from '../lib/offline'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
@@ -15,7 +18,7 @@ import { Splash } from '../components/Splash'
 type Pay = 'cash' | 'card' | 'wallet'
 type CartLine = { key: string; productId: string; variantId: string | null; qty: number }
 type ReceiptData = {
-  no: number
+  no: number | string
   at: Date
   seller: string
   pay: Pay
@@ -169,27 +172,47 @@ export default function POS() {
       pending.current = pend
     }
 
-    const { data, error: rpcError } = await supabase.rpc('checkout', {
-      p: { id: pend.id, branch_id: branchId, payment: pay, discount, items },
-    })
-    setBusy(false)
-    if (rpcError) {
-      toast(checkoutError(rpcError))
-      return
+    const payload: SalePayload = {
+      id: pend.id, branch_id: branchId, payment: pay, discount, items, sold_at: new Date().toISOString(),
+      device_id: membership?.role === 'owner' ? undefined : getDevice()?.id,
     }
-    const res = data as { id: string; seq_no: number; total: number }
+    let no: number | string = `temp-${pend.id.slice(0, 5)}`
+    let paid = total
+    const res = navigator.onLine ? await sendSale(payload) : null
+    if (res && !res.error) {
+      const done = res.data as { seq_no: number; total: number }
+      no = done.seq_no
+      paid = Number(done.total)
+    } else if (res?.error && !isNetworkError(res.error.code, res.status)) {
+      setBusy(false)
+      toast(checkoutError(res.error))
+      return
+    } else {
+      try {
+        await queueSale({
+          id: pend.id, userId: userId!, payload, createdAt: Date.now(), tempNo: String(no), total,
+          status: 'pending', retryCount: 0,
+        })
+      } catch {
+        setBusy(false)
+        toast('تعذّر حفظ الفاتورة على الجهاز. لم يتم تسجيل البيع.')
+        return
+      }
+      toast('تم حفظ الفاتورة على الجهاز. زامنها عند رجوع النت.')
+    }
+    setBusy(false)
     pending.current = null
     setReceipt({
-      no: res.seq_no,
+      no,
       at: new Date(),
       seller: sellerName,
       pay,
       discount,
-      total: Number(res.total),
+      total: paid,
       items: lines.map((l) => ({ name: l.name, qty: l.qty, price: l.price })),
     })
     clearCart()
-    reload()
+    if (typeof no === 'number') reload()
     setStatsTick((n) => n + 1)
   }
 
@@ -227,6 +250,7 @@ export default function POS() {
 
   return (
     <>
+      {userId && <PendingBar userId={userId} onSynced={() => { reload(); setStatsTick((n) => n + 1) }} />}
       <section className="pb">
         <div>
           <h2>{hour < 12 ? 'صباح الخير' : 'مساء الخير'}، {sellerName}</h2>
