@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
 import { f } from '../../lib/format'
-import { downloadCsv } from '../../lib/csv'
 import { num, useReport, type SellerRow } from '../../lib/reportApi'
-import { DataTable, ExportBar, HBars, Kpi, Section, State, csvMeta, fileName, fmtInt, sum, useSort, type Col, type RCtx } from './shared'
+import { DataTable, ExportBar, HBars, Kpi, Section, State, exportReport, fmtInt, sum, tableSection, useSort, type Col, type ExportFmt, type RCtx } from './shared'
 
 const ROLE: Record<string, string> = { owner: 'المالك', manager: 'مدير', seller: 'بائع' }
 
@@ -36,16 +35,17 @@ export default function SellersTab({ ctx }: { ctx: RCtx }) {
   ]
   const t = useSort(rows, cols, { key: 'rank', dir: 1 })
 
-  const exportCsv = () =>
-    downloadCsv(fileName(ctx, 'sellers'), csvMeta(ctx, 'تقرير البائعين'), [
-      { headers: cols.map((c) => c.label), rows: t.sorted.map((r) => cols.map((c) => (c.key === 'name' ? r.name + (r.role === 'owner' ? ' (المالك)' : '') : c.val(r)))) },
-    ])
+  const doExport = (fmt: ExportFmt) => {
+    const sec = tableSection('البائعون', cols, t.sorted)
+    sec.rows = t.sorted.map((r) => cols.map((c) => (c.key === 'name' ? r.name + (r.role === 'owner' ? ' (المالك)' : '') : c.val(r))))
+    return exportReport(fmt, ctx, 'sellers', 'تقرير البائعين', [sec])
+  }
 
   const best = [...rows].sort((a, b) => b.net - a.net)[0]
 
   return (
     <>
-      <div className="rp-filters"><ExportBar onCsv={exportCsv} disabled={!data} /></div>
+      <div className="rp-filters"><ExportBar onExport={doExport} disabled={!data} /></div>
       <State loading={loading} error={error} onRetry={reload}>
         {data && (
           <>

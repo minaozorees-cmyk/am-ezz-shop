@@ -1,7 +1,6 @@
 import { f } from '../../lib/format'
-import { downloadCsv } from '../../lib/csv'
 import { num, useReport, type FinancialReport, type Income } from '../../lib/reportApi'
-import { ExportBar, Section, State, csvMeta, fileName, fmtPct, type RCtx } from './shared'
+import { ExportBar, Section, State, exportReport, fmtPct, type ExportFmt, type RCtx } from './shared'
 
 type Line = { key: string; label: string; get: (i: Income) => number; kind: 'plain' | 'sub' | 'total' | 'memo'; cost?: boolean; sign?: string }
 
@@ -42,20 +41,27 @@ export default function FinancialTab({ ctx }: { ctx: RCtx }) {
   const cur = norm(data?.cur ?? null)
   const prev = norm(data?.prev ?? null)
 
-  const exportCsv = () => {
+  const doExport = (fmt: ExportFmt) => {
     if (!cur) return
     const all = [...LINES, ...MEMO]
-    downloadCsv(fileName(ctx, 'financial'), [...csvMeta(ctx, 'التقرير المالي'), ['الفترة السابقة', ctx.prevFrom.slice(0, 10) + ' → ' + ctx.prevTo.slice(0, 10)]], [
+    return exportReport(fmt, ctx, 'financial', 'التقرير المالي', [
       {
         title: 'قائمة الدخل',
         headers: ['البند', 'الفترة الحالية', 'الفترة السابقة', 'الفرق', 'التغيّر %'],
+        fmts: ['text', 'qty', 'qty', 'qty', 'pct'],
         rows: all.map((l) => {
           const c = l.get(cur), p = prev ? l.get(prev) : null
           return [l.label, c, p, p === null ? null : c - p, p ? ((c - p) / Math.abs(p)) * 100 : null]
         }),
       },
-      { title: 'المصروفات حسب التصنيف', headers: ['التصنيف', 'المبلغ'], rows: cur.expenses_by_category.map((c) => [c.category, c.amount]) },
-    ])
+      {
+        title: 'المصروفات حسب التصنيف',
+        headers: ['التصنيف', 'المبلغ'],
+        fmts: ['text', 'money'],
+        rows: cur.expenses_by_category.map((c) => [c.category, c.amount]),
+        totals: ['الإجمالي', cur.expenses],
+      },
+    ], [['الفترة السابقة', ctx.prevFrom.slice(0, 10) + ' → ' + ctx.prevTo.slice(0, 10)]])
   }
 
   const margin = (i: Income | null, v: number) => (i && i.net > 0 ? fmtPct((v / i.net) * 100) : '—')
@@ -79,7 +85,7 @@ export default function FinancialTab({ ctx }: { ctx: RCtx }) {
 
   return (
     <>
-      <div className="rp-filters"><ExportBar onCsv={exportCsv} disabled={!cur} /></div>
+      <div className="rp-filters"><ExportBar onExport={doExport} disabled={!cur} /></div>
       <State loading={loading} error={error} onRetry={reload}>
         {cur && (
           <>

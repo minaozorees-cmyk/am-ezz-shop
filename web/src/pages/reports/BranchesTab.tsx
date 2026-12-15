@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
 import { f } from '../../lib/format'
-import { downloadCsv } from '../../lib/csv'
 import { num, useReport, type BranchRow } from '../../lib/reportApi'
-import { DataTable, ExportBar, GroupBars, HBars, Kpi, Section, State, csvMeta, fileName, fmtInt, seriesColor, sum, useSort, type Col, type RCtx } from './shared'
+import { DataTable, ExportBar, GroupBars, HBars, Kpi, Section, State, exportReport, fmtInt, seriesColor, sum, tableSection, useSort, type Col, type ExportFmt, type RCtx } from './shared'
 
 export default function BranchesTab({ ctx }: { ctx: RCtx }) {
   const { data, loading, error, reload } = useReport<BranchRow[]>('report_branches', {
@@ -29,16 +28,20 @@ export default function BranchesTab({ ctx }: { ctx: RCtx }) {
   ]
   const t = useSort(rows, cols, { key: 'net', dir: -1 })
 
-  const exportCsv = () =>
-    downloadCsv(fileName(ctx, 'branches'), csvMeta(ctx, 'تقرير الفروع'), [
-      { headers: [...cols.map((c) => c.label), 'المشتريات'], rows: t.sorted.map((r) => [...cols.map((c) => c.val(r)), r.purchases]) },
-    ])
+  const doExport = (fmt: ExportFmt) => {
+    const sec = tableSection('الفروع', cols, t.sorted)
+    sec.headers = [...sec.headers, 'المشتريات']
+    sec.rows = t.sorted.map((r, i) => [...(sec.rows[i] ?? []), r.purchases])
+    sec.fmts = [...(sec.fmts ?? []), 'money']
+    if (sec.totals) sec.totals = [...sec.totals, sum(t.sorted, (r) => r.purchases)]
+    return exportReport(fmt, ctx, 'branches', 'تقرير الفروع', [sec])
+  }
 
   const ordered = [...rows].sort((a, b) => b.net - a.net)
 
   return (
     <>
-      <div className="rp-filters"><ExportBar onCsv={exportCsv} disabled={!data} /></div>
+      <div className="rp-filters"><ExportBar onExport={doExport} disabled={!data} /></div>
       <State loading={loading} error={error} onRetry={reload}>
         {data && (
           <>

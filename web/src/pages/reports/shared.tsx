@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { f } from '../../lib/format'
+import { downloadCsv, type CsvSection } from '../../lib/csv'
+import { downloadXlsx } from '../../lib/xlsx'
 import type { RRange } from '../../lib/reportRange'
 import type { SeriesPoint } from '../../components/charts'
 
@@ -26,7 +28,15 @@ export const csvMeta = (ctx: RCtx, name: string): [string, string][] => [
   ['الفرع', ctx.branchLabel],
 ]
 
-export const fileName = (ctx: RCtx, slug: string) => `${slug}-${ctx.range.label.replace(/ → /g, '_to_')}.csv`
+export type ExportFmt = 'xlsx' | 'csv'
+const fileName = (ctx: RCtx, slug: string, ext: ExportFmt) => `${slug}-${ctx.range.label.replace(/ → /g, '_to_')}.${ext}`
+
+/** تصدير موحّد: نفس الأقسام تخرج Excel أصليًا أو CSV */
+export async function exportReport(fmt: ExportFmt, ctx: RCtx, slug: string, name: string, sections: CsvSection[], extraMeta: [string, string][] = []) {
+  const meta = [...csvMeta(ctx, name), ...extraMeta]
+  if (fmt === 'csv') downloadCsv(fileName(ctx, slug, 'csv'), meta, sections)
+  else await downloadXlsx(fileName(ctx, slug, 'xlsx'), meta, sections)
+}
 
 // ---------- تنسيق ----------
 export type Kind = 'text' | 'money' | 'int' | 'pct' | 'qty'
@@ -147,6 +157,18 @@ export function DataTable<T>({
   )
 }
 
+/** قسم تصدير من أعمدة جدول (القيم الخام + نوع التنسيق + صف الإجمالي) */
+export function tableSection<T>(title: string, cols: Col<T>[], rows: T[], withTotals = true): CsvSection {
+  const hasT = withTotals && rows.length > 0 && cols.some((c) => c.total)
+  return {
+    title,
+    headers: cols.map((c) => c.label),
+    rows: rows.map((r) => cols.map((c) => c.val(r))),
+    fmts: cols.map((c) => c.kind ?? 'text'),
+    totals: hasT ? cols.map((c, i) => (c.total ? c.total(rows) : i === 0 ? 'الإجمالي' : '')) : undefined,
+  }
+}
+
 export const sum = <T,>(rows: T[], g: (r: T) => number) => rows.reduce((t, r) => t + g(r), 0)
 
 // ---------- مكونات صغيرة ----------
@@ -170,10 +192,25 @@ export function Section({ title, children, note }: { title: string; children: Re
   )
 }
 
-export function ExportBar({ onCsv, disabled }: { onCsv: () => void; disabled?: boolean }) {
+export function ExportBar({ onExport, disabled }: { onExport: (fmt: ExportFmt) => Promise<void> | void; disabled?: boolean }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const run = async (fmt: ExportFmt) => {
+    if (busy) return
+    setBusy(true)
+    setErr('')
+    try {
+      await onExport(fmt)
+    } catch {
+      setErr('تعذّر التصدير. تأكد من الاتصال وأعد المحاولة.')
+    }
+    setBusy(false)
+  }
   return (
     <div className="rp-actions">
-      <button type="button" className="btn s o" onClick={onCsv} disabled={disabled}>تصدير CSV</button>
+      {err && <span className="rp-neg small" role="alert">{err}</span>}
+      <button type="button" className="btn s o" onClick={() => void run('xlsx')} disabled={disabled || busy}>{busy ? 'جارٍ التجهيز…' : 'تصدير Excel'}</button>
+      <button type="button" className="btn s o" onClick={() => void run('csv')} disabled={disabled || busy}>تصدير CSV</button>
       <button type="button" className="btn s o" onClick={() => window.print()} disabled={disabled}>طباعة</button>
     </div>
   )

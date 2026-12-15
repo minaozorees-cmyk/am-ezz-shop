@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import { AreaChart, type SeriesPoint } from '../../components/charts'
 import { f, payLabel } from '../../lib/format'
-import { downloadCsv } from '../../lib/csv'
 import { num, useReport, type SalesByPayment, type SalesDaily, type SalesReport } from '../../lib/reportApi'
 import {
-  BarSeries, DataTable, ExportBar, Kpi, Section, State, csvMeta, fileName, fmtInt, sum, useSort,
-  type Col, type RCtx,
+  BarSeries, DataTable, ExportBar, Kpi, Section, State, exportReport, fmtInt, sum, tableSection, useSort,
+  type Col, type ExportFmt, type RCtx,
 } from './shared'
 
 const dayLabel = (iso: string) => {
@@ -56,9 +55,9 @@ export default function SalesTab({ ctx }: { ctx: RCtx }) {
   const d = useSort(daily, dailyCols, { key: 'date', dir: -1 })
   const p = useSort(pays, payCols, { key: 'net', dir: -1 })
 
-  const exportCsv = () => {
+  const doExport = (fmt: ExportFmt) => {
     if (!k) return
-    downloadCsv(fileName(ctx, 'sales'), csvMeta(ctx, 'تقرير المبيعات'), [
+    return exportReport(fmt, ctx, 'sales', 'تقرير المبيعات', [
       {
         title: 'ملخص',
         headers: ['المؤشر', 'القيمة'],
@@ -67,8 +66,8 @@ export default function SalesTab({ ctx }: { ctx: RCtx }) {
           ['متوسط الفاتورة', num(k.avg_invoice)], ['الفواتير الملغاة (عدد)', num(k.void_count)], ['الفواتير الملغاة (قيمة)', num(k.void_total)],
         ],
       },
-      { title: 'التفصيل اليومي', headers: dailyCols.map((c) => c.label), rows: d.sorted.map((r) => dailyCols.map((c) => c.val(r))) },
-      { title: 'حسب طريقة الدفع', headers: payCols.map((c) => c.label), rows: p.sorted.map((r) => payCols.map((c) => c.val(r))) },
+      tableSection('التفصيل اليومي', dailyCols, d.sorted),
+      tableSection('طريقة الدفع', payCols, p.sorted),
     ])
   }
 
@@ -85,7 +84,7 @@ export default function SalesTab({ ctx }: { ctx: RCtx }) {
           <option value="">الكل</option>
           {Object.entries(payLabel).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <ExportBar onCsv={exportCsv} disabled={!k} />
+        <ExportBar onExport={doExport} disabled={!k} />
       </div>
 
       <State loading={loading} error={error} onRetry={reload}>

@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
 import { f } from '../../lib/format'
-import { downloadCsv } from '../../lib/csv'
 import { num, useReport, type InventoryReport, type StockItem, type StockMove } from '../../lib/reportApi'
-import { DataTable, ExportBar, Kpi, Section, State, csvMeta, fileName, fmtInt, fmtQty, sum, useSort, type Col, type RCtx } from './shared'
+import { DataTable, ExportBar, Kpi, Section, State, exportReport, fmtInt, fmtQty, sum, tableSection, useSort, type Col, type ExportFmt, type RCtx } from './shared'
 
 const REASON: Record<string, string> = { sale: 'بيع', purchase: 'توريد', adjust: 'تعديل رصيد', adjustment: 'تعديل رصيد', void: 'إلغاء فاتورة' }
 const KIND: Record<string, string> = { ingredient: 'خامة', product: 'منتج' }
@@ -65,18 +64,32 @@ export default function InventoryTab({ ctx }: { ctx: RCtx }) {
   const all = useSort(items, stockCols, { key: 'value', dir: -1 })
   const mv = useSort(moves, moveCols, { key: 'moves', dir: -1 })
 
-  const exportCsv = () =>
-    downloadCsv(fileName(ctx, 'inventory'), [...csvMeta(ctx, 'تقرير المخزون'), ['ملاحظة', 'المخزون لقطة حالية؛ الحركة للفترة المحددة']], [
-      { title: 'قيمة المخزون لكل فرع', headers: bCols.map((c) => c.label), rows: bs.sorted.map((r) => bCols.map((c) => c.val(r))) },
-      { title: 'تنبيهات المخزون', headers: [...stockCols.map((c) => c.label), 'الوحدة'], rows: lows.sorted.map((r) => [...stockCols.map((c) => c.val(r)), r.unit ?? '']) },
-      { title: 'كل الأصناف', headers: [...stockCols.map((c) => c.label), 'الوحدة'], rows: all.sorted.map((r) => [...stockCols.map((c) => c.val(r)), r.unit ?? '']) },
-      { title: 'حركة المخزون خلال الفترة', headers: moveCols.map((c) => c.label), rows: mv.sorted.map((r) => moveCols.map((c) => c.val(r))) },
-      { title: 'الحركة حسب السبب', headers: ['السبب', 'وارد', 'صادر', 'عدد الحركات'], rows: reasons.map((r) => [REASON[r.reason] ?? r.reason, r.in_qty, r.out_qty, r.moves]) },
-    ])
+  const doExport = (fmt: ExportFmt) => {
+    const withUnit2 = (title: string, rows: StockItem[], totals: boolean) => {
+      const sec = tableSection(title, stockCols, rows, totals)
+      sec.headers = [...sec.headers, 'الوحدة']
+      sec.rows = rows.map((r, i) => [...(sec.rows[i] ?? []), r.unit ?? ''])
+      sec.fmts = [...(sec.fmts ?? []), 'text']
+      if (sec.totals) sec.totals = [...sec.totals, '']
+      return sec
+    }
+    return exportReport(fmt, ctx, 'inventory', 'تقرير المخزون', [
+      tableSection('قيمة المخزون لكل فرع', bCols, bs.sorted),
+      withUnit2('تنبيهات المخزون', lows.sorted, false),
+      withUnit2('كل الأصناف', all.sorted, true),
+      tableSection('حركة المخزون', moveCols, mv.sorted),
+      {
+        title: 'الحركة حسب السبب',
+        headers: ['السبب', 'وارد', 'صادر', 'عدد الحركات'],
+        fmts: ['text', 'qty', 'qty', 'int'],
+        rows: reasons.map((r) => [REASON[r.reason] ?? r.reason, r.in_qty, r.out_qty, r.moves]),
+      },
+    ], [['ملاحظة', 'المخزون لقطة حالية؛ الحركة للفترة المحددة']])
+  }
 
   return (
     <>
-      <div className="rp-filters"><ExportBar onCsv={exportCsv} disabled={!data} /></div>
+      <div className="rp-filters"><ExportBar onExport={doExport} disabled={!data} /></div>
       <State loading={loading} error={error} onRetry={reload}>
         {data && (
           <>

@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react'
 import { f } from '../../lib/format'
-import { downloadCsv } from '../../lib/csv'
 import { num, useReport, type ProductRow } from '../../lib/reportApi'
 import {
-  DataTable, ExportBar, HBars, Kpi, Section, State, csvMeta, fileName, fmtInt, fmtPct, fmtQty, sum, useSort,
-  type Col, type RCtx,
+  DataTable, ExportBar, HBars, Kpi, Section, State, exportReport, fmtInt, fmtPct, fmtQty, sum, tableSection, useSort,
+  type Col, type ExportFmt, type RCtx,
 } from './shared'
 
 type Metric = 'qty' | 'revenue' | 'profit'
@@ -46,12 +45,11 @@ export default function ProductsTab({ ctx }: { ctx: RCtx }) {
   const toBars = (list: ProductRow[]) =>
     list.map((r, i) => ({ key: (r.product_id ?? r.name) + i, label: r.name, value: val(r), extra: `${fmtQty(r.qty)} قطعة · ${f(r.revenue)} · ربح ${f(r.profit)}` }))
 
-  const exportCsv = () =>
-    downloadCsv(fileName(ctx, 'products'), [
-      ...csvMeta(ctx, 'تقرير المنتجات'),
+  const doExport = (fmt: ExportFmt) =>
+    exportReport(fmt, ctx, 'products', 'تقرير المنتجات', [tableSection('المنتجات', cols, t.sorted)], [
       ['القسم', ctx.categories.find((c) => c.id === category)?.name ?? 'الكل'],
       ['البائع', ctx.sellers.find((s) => s.id === seller)?.name ?? 'الكل'],
-    ], [{ headers: cols.map((c) => c.label), rows: t.sorted.map((r) => cols.map((c) => c.val(r))) }])
+    ])
 
   const totalRev = sum(rows, (r) => r.revenue)
   const sold = rows.filter((r) => r.qty > 0).length
@@ -73,7 +71,7 @@ export default function ProductsTab({ ctx }: { ctx: RCtx }) {
         <select id="rp-met" value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>
           {(Object.keys(METRIC_LABEL) as Metric[]).map((m) => <option key={m} value={m}>{METRIC_LABEL[m]}</option>)}
         </select>
-        <ExportBar onCsv={exportCsv} disabled={!data} />
+        <ExportBar onExport={doExport} disabled={!data} />
       </div>
 
       <State loading={loading} error={error} onRetry={reload}>
