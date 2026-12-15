@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
 import { useAuth } from '../auth/useAuth'
 import { useBranch } from '../branch/BranchContext'
 import { supabase } from '../lib/supabase'
-import { listShifts, shiftReport } from '../lib/shiftApi'
+import { closeShift, listShifts, openShift, shiftReport } from '../lib/shiftApi'
 import type { Shift, ShiftReport } from '../lib/types'
 import { f, payLabel, periodRange, type Period } from '../lib/format'
+import { useToast } from '../toast/ToastContext'
 import { PageHeader } from '../components/PageHeader'
 import { PeriodTabs } from '../components/PeriodTabs'
 import { Modal } from '../components/Modal'
@@ -17,17 +19,39 @@ function fmtDate(iso: string) {
 }
 
 export default function Shifts() {
-  const { membership } = useAuth()
+  const { membership, session } = useAuth()
   const orgId = membership?.org_id
-  const { branches, branchId, loading: bLoading } = useBranch()
+  const userId = session?.user.id
+  const { branches, activeBranches, branchId, loading: bLoading } = useBranch()
+  const toast = useToast()
+
   const [period, setPeriod] = useState<Period>('week')
   const [rows, setRows] = useState<Shift[]>([])
   const [names, setNames] = useState<Map<string, string>>(new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  // تقرير الوردية (عرض فقط، يُستخدم أيضاً لعرض ملخص بعد الإغلاق)
   const [reportShift, setReportShift] = useState<Shift | null>(null)
   const [report, setReport] = useState<ShiftReport | null>(null)
   const [reportMsg, setReportMsg] = useState('')
+
+  // فتح وردية جديدة (للمالك)
+  const [opening, setOpening] = useState(false)
+  const [openBranch, setOpenBranch] = useState('')
+  const [openCash, setOpenCash] = useState('')
+  const [openNote, setOpenNote] = useState('')
+  const [openBusy, setOpenBusy] = useState(false)
+  const [openMsg, setOpenMsg] = useState('')
+
+  // إغلاق وردية مفتوحة من داخل الجدول
+  const [closingRow, setClosingRow] = useState<Shift | null>(null)
+  const [closeReport, setCloseReport] = useState<ShiftReport | null>(null)
+  const [closeReportBusy, setCloseReportBusy] = useState(false)
+  const [counted, setCounted] = useState('')
+  const [closeNote, setCloseNote] = useState('')
+  const [closeBusy, setCloseBusy] = useState(false)
+  const [closeMsg, setCloseMsg] = useState('')
 
   const load = useCallback(async () => {
     if (bLoading || !orgId) return
@@ -53,6 +77,7 @@ export default function Shifts() {
   const branchNames = useMemo(() => new Map(branches.map((b) => [b.id, b.name])), [branches])
   const openCount = rows.filter((r) => !r.closed_at).length
   const diffTotal = rows.reduce((t, r) => t + (r.closed_at ? Number(r.counted_cash ?? 0) - Number(r.expected_cash ?? 0) : 0), 0)
+  const nameOf = (uid: string) => (uid === userId ? membership?.display_name || 'المالك' : names.get(uid) ?? '—')
 
   const viewReport = async (s: Shift) => {
     setReportShift(s)
@@ -63,11 +88,84 @@ export default function Shifts() {
     else setReportMsg(res.message)
   }
 
+  // ---------- فتح وردية ----------
+  const openOpenForm = () => {
+    setOpenBranch(branchId ?? activeBranches[0]?.id ?? '')
+    setOpenCash('')
+    setOpenNote('')
+    setOpenMsg('')
+    setOpening(true)
+  }
+
+  const submitOpen = async (e: FormEvent) => {
+    e.preventDefault()
+    if (openBusy) return
+    if (!openBranch) {
+      setOpenMsg('اختر الفرع.')
+      return
+    }
+    const amount = Number(openCash || 0)
+    if (!(amount >= 0)) {
+      setOpenMsg('أدخل رصيدًا صالحًا (صفر أو أكثر).')
+      return
+    }
+    setOpenBusy(true)
+    const res = await openShift(openBranch, amount, openNote)
+    setOpenBusy(false)
+    if (!res.ok) {
+      setOpenMsg(res.message)
+      return
+    }
+    toast('تم فتح الوردية')
+    setOpening(false)
+    void load()
+  }
+
+  // ---------- إغلاق وردية من الجدول ----------
+  const openCloseFor = (row: Shift) => {
+    setClosingRow(row)
+    setCloseReport(null)
+    setCounted('')
+    setCloseNote('')
+    setCloseMsg('')
+    setCloseReportBusy(true)
+    void shiftReport(row.id).then((res) => {
+      setCloseReportBusy(false)
+      if (res.ok) setCloseReport(res.report)
+      else setCloseMsg(res.message)
+    })
+  }
+
+  const submitClose = async (e: FormEvent) => {
+    e.preventDefault()
+    if (closeBusy || !closingRow) return
+    const amount = Number(counted)
+    if (!(amount >= 0)) {
+      setCloseMsg('أدخل المبلغ المعدود (صفر أو أكثر).')
+      return
+    }
+    setCloseBusy(true)
+    const res = await closeShift(closingRow.id, amount, closeNote)
+    setCloseBusy(false)
+    if (!res.ok) {
+      setCloseMsg(res.message)
+      return
+    }
+    const row = closingRow
+    setClosingRow(null)
+    toast('تم إغلاق الوردية')
+    void load()
+    void viewReport(row)
+  }
+
   if (bLoading) return <Splash />
 
   return (
     <div className="page">
-      <PageHeader title="الورديات" />
+      <PageHeader
+        title="الورديات"
+        action={<button className="btn g" onClick={openOpenForm}>فتح وردية جديدة</button>}
+      />
       <PeriodTabs value={period} onChange={setPeriod} />
       {error ? (
         <p className="alert" role="alert">{error}</p>
@@ -91,7 +189,7 @@ export default function Shifts() {
                   const diff = r.closed_at ? Number(r.counted_cash ?? 0) - Number(r.expected_cash ?? 0) : null
                   return (
                     <tr key={r.id}>
-                      <td>{names.get(r.seller_user_id) ?? '—'}</td>
+                      <td>{nameOf(r.seller_user_id)}</td>
                       <td>{branchNames.get(r.branch_id) ?? '—'}</td>
                       <td>{fmtDate(r.opened_at)}</td>
                       <td>{r.closed_at ? fmtDate(r.closed_at) : <span className="bd">مفتوحة</span>}</td>
@@ -99,7 +197,12 @@ export default function Shifts() {
                       <td>{r.expected_cash !== null ? f(Number(r.expected_cash)) : '—'}</td>
                       <td>{r.counted_cash !== null ? f(Number(r.counted_cash)) : '—'}</td>
                       <td>{diff !== null ? f(diff) : '—'}</td>
-                      <td><button className="btn btn-sm btn-ghost" onClick={() => void viewReport(r)}>التقرير</button></td>
+                      <td>
+                        <button className="btn btn-sm btn-ghost" onClick={() => void viewReport(r)}>التقرير</button>
+                        {!r.closed_at && (
+                          <button className="btn btn-sm btn-ghost" onClick={() => openCloseFor(r)}>إغلاق</button>
+                        )}
+                      </td>
                     </tr>
                   )
                 })}
@@ -112,9 +215,68 @@ export default function Shifts() {
         </>
       )}
 
+      {opening && (
+        <Modal onClose={() => setOpening(false)}>
+          <form onSubmit={(e) => void submitOpen(e)} noValidate>
+            <h3>فتح وردية جديدة</h3>
+            <label>الفرع</label>
+            <select value={openBranch} onChange={(e) => setOpenBranch(e.target.value)}>
+              {activeBranches.length === 0 && <option value="">لا توجد فروع نشطة</option>}
+              {activeBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+            <label>رصيد بداية الصندوق</label>
+            <input
+              type="number" min="0" step="any" inputMode="decimal" placeholder="0"
+              value={openCash} onChange={(e) => setOpenCash(e.target.value)}
+            />
+            <label>ملاحظة (اختياري)</label>
+            <input value={openNote} onChange={(e) => setOpenNote(e.target.value)} />
+            {openMsg && <p className="alert" role="alert">{openMsg}</p>}
+            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+              <button className="btn g" type="submit" disabled={openBusy || !activeBranches.length}>
+                {openBusy ? 'جارٍ الفتح…' : 'فتح الوردية'}
+              </button>
+              <button className="btn o" type="button" onClick={() => setOpening(false)}>إلغاء</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {closingRow && (
+        <Modal onClose={() => setClosingRow(null)}>
+          <form onSubmit={(e) => void submitClose(e)} noValidate>
+            <h3>إغلاق وردية — {nameOf(closingRow.seller_user_id)}</h3>
+            {closeReportBusy || !closeReport ? (
+              <p className="mu">جارٍ تحميل التقرير…</p>
+            ) : (
+              <p className="mu">رصيد البداية {f(closeReport.opening_cash)} + مبيعات نقدية = متوقع {f(closeReport.expected_cash)}</p>
+            )}
+            <label>المبلغ المعدود فعليًا (نقدي)</label>
+            <input
+              type="number" min="0" step="any" inputMode="decimal" autoFocus
+              value={counted} onChange={(e) => setCounted(e.target.value)}
+            />
+            <label>ملاحظة (اختياري)</label>
+            <input value={closeNote} onChange={(e) => setCloseNote(e.target.value)} />
+            {counted !== '' && closeReport && (
+              <p className={Number(counted) - closeReport.expected_cash === 0 ? 'mu' : 'alert'}>
+                الفرق: {f(Number(counted || 0) - closeReport.expected_cash)}
+              </p>
+            )}
+            {closeMsg && <p className="alert" role="alert">{closeMsg}</p>}
+            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+              <button className="btn g" type="submit" disabled={closeBusy || !closeReport}>
+                {closeBusy ? 'جارٍ الإغلاق…' : 'تأكيد الإغلاق'}
+              </button>
+              <button className="btn o" type="button" onClick={() => setClosingRow(null)}>إلغاء</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       {reportShift && (
         <Modal onClose={() => setReportShift(null)}>
-          <h3>تقرير الوردية — {names.get(reportShift.seller_user_id) ?? '—'}</h3>
+          <h3>تقرير الوردية — {nameOf(reportShift.seller_user_id)}</h3>
           {reportMsg ? (
             <p className="alert" role="alert">{reportMsg}</p>
           ) : !report ? (
