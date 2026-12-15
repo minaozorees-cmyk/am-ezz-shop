@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 
-export type FnResult<T> = ({ ok: true } & T) | { ok: false; error: string; status?: string }
+export type FnResult<T> = ({ ok: true } & T) | { ok: false; error: string; status?: string; detail?: string }
 
 // استدعاء Edge Function بـ fetch لنقرأ جسم الرد دائماً (حتى مع 4xx).
 // لو فيه جلسة نرسل توكنها (دوال المالك)، وإلا المفتاح العام (دخول PIN وربط الجهاز).
@@ -38,6 +38,16 @@ const MESSAGES: Record<string, string> = {
   pin_duplicate: 'هذا الرقم السري مستخدم لبائع آخر في نفس الفرع. اختر رقمًا مختلفًا.',
 }
 
-export function fnMessage(error: string): string {
-  return MESSAGES[error] ?? 'حدث خطأ غير متوقع، حاول مرة أخرى.'
+const SERVER_STEPS: Record<string, string> = {
+  server_error: 'خطأ في الخادم',
+  create_user_failed: 'تعذّر إنشاء حساب الدخول',
+  profile_failed: 'تعذّر إنشاء الملف الشخصي',
+  membership_failed: 'تعذّر إنشاء العضوية',
+  pin_failed: 'تعذّر حفظ الرقم السري',
+}
+
+// detail يرجع فقط من دوال المالك، فيظهر السبب الحقيقي للمالك
+export function fnMessage(error: string, detail?: string): string {
+  const base = MESSAGES[error] ?? (SERVER_STEPS[error] ? `${SERVER_STEPS[error]} (${error})` : `حدث خطأ غير متوقع (${error}).`)
+  return detail ? `${base}: ${detail}` : base
 }
