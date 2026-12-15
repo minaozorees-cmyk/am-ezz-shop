@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { cacheGet, cachePut } from './offline'
 
 export type Variant = { id: string; name: string; price: number }
 
@@ -62,10 +63,19 @@ export function useCatalog(orgId: string | undefined, branchId: string | null) {
       supabase.from('branch_prices').select('product_id, variant_id, price').eq('branch_id', branchId),
       supabase.from('recipes').select('product_id, ingredient_id, qty_per_unit').eq('org_id', orgId),
       supabase.from('v_branch_stock').select('kind, ingredient_id, product_id, qty').eq('branch_id', branchId),
-    ]).then(([c, p, v, bp, rc, st]) => {
+    ]).then(async ([c, p, v, bp, rc, st]) => {
       if (cancelled) return
       const failed = [c, p, v, bp, rc, st].some((r) => r.error)
       if (failed) {
+        const saved = await cacheGet<{ categories: CatRow[]; products: CatalogProduct[] }>('cachedCatalog', `${orgId}|${branchId}`)
+        if (cancelled) return
+        if (saved) {
+          setCategories(saved.categories)
+          setProducts(saved.products)
+          setError(null)
+          setLoading(false)
+          return
+        }
         setError('تعذّر تحميل الأصناف. تأكد من الاتصال ثم أعد المحاولة.')
         setLoading(false)
         return
@@ -125,6 +135,7 @@ export function useCatalog(orgId: string | undefined, branchId: string | null) {
 
       setCategories((c.data ?? []) as CatRow[])
       setProducts(list)
+      void cachePut('cachedCatalog', `${orgId}|${branchId}`, { categories: c.data ?? [], products: list })
       setError(null)
       setLoading(false)
     })
