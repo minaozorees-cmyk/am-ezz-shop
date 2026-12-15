@@ -8,6 +8,7 @@ import { f, payLabel, periodRange, type Period } from '../lib/format'
 import { useToast } from '../toast/ToastContext'
 import { Modal } from '../components/Modal'
 import { PageHeader } from '../components/PageHeader'
+import { PendingBar } from '../components/PendingBar'
 import { PeriodTabs } from '../components/PeriodTabs'
 
 type Sale = { id: string; branch_id: string; seq_no: number; sold_at: string; seller_name: string; total: number; payment: string; status: string }
@@ -16,7 +17,7 @@ type Item = { id: string; name_snapshot: string; qty: number; price_snapshot: nu
 const struck = (s: Sale) => (s.status === 'void' ? { textDecoration: 'line-through', opacity: 0.6 } : undefined)
 
 export default function Invoices() {
-  const { membership } = useAuth()
+  const { membership, session } = useAuth()
   const { branches, branchId } = useBranch()
   const toast = useToast()
   const [period, setPeriod] = useState<Period>('today')
@@ -89,6 +90,7 @@ export default function Invoices() {
   return (
     <div className="page">
       <PageHeader title="الفواتير" action={<button className="btn o" onClick={() => void load()}>تحديث</button>} />
+      {session && <PendingBar userId={session.user.id} open />}
       <PeriodTabs value={period} onChange={setPeriod} />
       <input placeholder="رقم الفاتورة أو اسم البائع" value={q} onChange={(e) => setQ(e.target.value)} />
       {error ? <p className="alert" role="alert">{error}</p> : loading ? <p className="mu">جارٍ التحميل…</p> : (

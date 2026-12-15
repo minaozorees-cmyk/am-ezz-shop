@@ -1,3 +1,5 @@
+import { useMaxDiscount } from '../lib/useMaxDiscount'
+import { SYNCED_EVENT } from '../lib/offline'
 import { PendingBar } from '../components/PendingBar'
 import { getDevice } from '../lib/device'
 import { isNetworkError, queueSale, sendSale, type SalePayload } from '../lib/offline'
@@ -52,6 +54,12 @@ export default function POS() {
   const sellerName = membership?.display_name || session?.user.email || 'المالك'
 
   const { categories, products, loading, error, reload } = useCatalog(orgId, branchId)
+  useEffect(() => {
+    const onSynced = () => { reload(); setStatsTick((n) => n + 1) }
+    window.addEventListener(SYNCED_EVENT, onSynced)
+    return () => window.removeEventListener(SYNCED_EVENT, onSynced)
+  }, [reload])
+  const maxPct = useMaxDiscount(orgId, membership?.role === 'owner')
 
   const [cat, setCat] = useState('all')
   const [q, setQ] = useState('')
@@ -172,6 +180,12 @@ export default function POS() {
       pending.current = pend
     }
 
+    // نفس معادلة السيرفر: الخصم لا يتجاوز نسبة من إجمالي الفاتورة (البائع/المدير فقط)
+    if (maxPct !== null && discount > Math.round(sub * maxPct) / 100) {
+      toast(`الخصم أكبر من المسموح (${maxPct}% من الفاتورة، أقصى ${f(Math.round(sub * maxPct) / 100)}).`)
+      setBusy(false)
+      return
+    }
     const payload: SalePayload = {
       id: pend.id, branch_id: branchId, payment: pay, discount, items, sold_at: new Date().toISOString(),
       device_id: membership?.role === 'owner' ? undefined : getDevice()?.id,
@@ -250,7 +264,7 @@ export default function POS() {
 
   return (
     <>
-      {userId && <PendingBar userId={userId} onSynced={() => { reload(); setStatsTick((n) => n + 1) }} />}
+      {userId && <PendingBar userId={userId} />}
       <section className="pb">
         <div>
           <h2>{hour < 12 ? 'صباح الخير' : 'مساء الخير'}، {sellerName}</h2>
