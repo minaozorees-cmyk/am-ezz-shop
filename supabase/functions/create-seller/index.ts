@@ -28,7 +28,7 @@ serve(async (req) => {
   })
   if (cErr || !created.user) {
     console.error('createUser', cErr?.message)
-    return json({ ok: false, error: 'create_user_failed' }, 500)
+    return json({ ok: false, error: 'create_user_failed', detail: cErr?.message ?? 'no user returned' }, 500)
   }
   const uid = created.user.id
   const rollback = async () => { await db.auth.admin.deleteUser(uid) } // CASCADE يحذف profiles/memberships
@@ -38,7 +38,7 @@ serve(async (req) => {
   if (pErr) {
     console.error('profiles', pErr.message)
     await rollback()
-    return json({ ok: false, error: 'profile_failed' }, 500)
+    return json({ ok: false, error: 'profile_failed', detail: pErr.message }, 500)
   }
 
   // 3) memberships
@@ -50,7 +50,7 @@ serve(async (req) => {
   if (mErr || !mem) {
     console.error('memberships', mErr?.message)
     await rollback()
-    return json({ ok: false, error: 'membership_failed' }, 500)
+    return json({ ok: false, error: 'membership_failed', detail: mErr?.message ?? 'no membership returned' }, 500)
   }
 
   // 4) PIN (يرفض المكرر داخل الفرع)
@@ -59,10 +59,9 @@ serve(async (req) => {
     await rollback()
     if (sErr.code === '23505') return json({ ok: false, error: 'pin_duplicate' }, 409)
     console.error('set_member_pin', sErr.message)
-    return json({ ok: false, error: 'pin_failed' }, 500)
+    return json({ ok: false, error: 'pin_failed', detail: sErr.message }, 500)
   }
 
   await audit(db, orgId, ownerId, 'CREATE_SELLER', 'memberships', mem.id, { role, branch_id: br.id, display_name: displayName })
   return json({ ok: true, membershipId: mem.id })
 })
-  
