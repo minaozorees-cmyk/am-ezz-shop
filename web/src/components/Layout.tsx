@@ -18,8 +18,8 @@ const NAV: NavItem[] = [
   { to: '/products', icon: 'prod', label: 'المنتجات' },
   { to: '/inventory', icon: 'ing', label: 'المخزن' },
   { to: '/purchases', icon: 'buy', label: 'المشتريات' },
-  { icon: 'exp', label: 'المصروفات' },
-  { icon: 'acc', label: 'الحسابات' },
+  { to: '/expenses', icon: 'exp', label: 'المصروفات' },
+  { to: '/accounts', icon: 'acc', label: 'الحسابات' },
 ]
 
 function Shell() {
