@@ -5,6 +5,12 @@ import { VitePWA } from 'vite-plugin-pwa'
 // للنشر على GitHub Pages ابنِ بـ: VITE_BASE=/am-ezz-shop/ npm run build
 export default defineConfig({
   base: process.env.VITE_BASE ?? '/',
+  build: {
+    rollupOptions: {
+      // exceljs كبير: ملف مستقل يُحمَّل عند أول «تصدير Excel» فقط
+      output: { manualChunks: (id) => (id.includes('node_modules/exceljs') ? 'exceljs' : undefined) },
+    },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -28,6 +34,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // لا نُخزّنه مسبقًا (التصدير يحتاج اتصالًا مثل التقارير نفسها) حتى لا يثقل تثبيت التطبيق
+        globIgnores: ['**/exceljs-*.js'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         // خطوط Google (IBM Plex Sans Arabic / Cairo) تُخزَّن لتعمل بدون إنترنت
