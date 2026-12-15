@@ -28,6 +28,7 @@ function Shell() {
         <nav className="sx-nav" aria-label="التنقل">
           <NavLink to="/pos" className={({ isActive }) => 'sx-tab' + (isActive ? ' on' : '')}>نقطة البيع</NavLink>
           <NavLink to="/invoices" className={({ isActive }) => 'sx-tab' + (isActive ? ' on' : '')}>فواتيري</NavLink>
+          <NavLink to="/shift" className={({ isActive }) => 'sx-tab' + (isActive ? ' on' : '')}>الوردية</NavLink>
         </nav>
         <div className="sx-act">
           <button type="button" className="tg" onClick={toggle} aria-label="الوضع الليلي أو النهاري">
