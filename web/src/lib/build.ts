@@ -1,2 +1,2 @@
 // رقم الإصدار الظاهر في الواجهة، للتأكد من أن النسخة المنشورة هي الأحدث
-export const BUILD = 'batch-2b-fix1'
+export const BUILD = 'phase5-shifts-v2'
