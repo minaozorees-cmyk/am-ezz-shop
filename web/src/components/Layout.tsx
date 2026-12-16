@@ -5,6 +5,7 @@ import { useBranch } from '../branch/BranchContext'
 import { useTheme } from '../theme/ThemeContext'
 import { Icon, Logo } from '../lib/icons'
 import { BUILD } from '../lib/build'
+import { BACKUP_STALE_DAYS, getLastBackup } from '../lib/backupApi'
 
 type NavItem = { to?: string; icon: string; label: string }
 
@@ -29,6 +30,10 @@ function Shell() {
   const { membership, session, signOut } = useAuth()
   const { theme, toggle } = useTheme()
   const { branches, activeBranches, branchId, setBranchId, lockedBranch } = useBranch()
+
+  const lastBackup = getLastBackup()
+  const backupDays = lastBackup ? Math.floor((Date.now() - lastBackup.getTime()) / 86_400_000) : null
+  const backupStale = backupDays === null || backupDays >= BACKUP_STALE_DAYS
 
   const name = membership?.display_name || session?.user.email || 'المالك'
   const today = new Date().toLocaleDateString('ar-EG', {
@@ -109,6 +114,15 @@ function Shell() {
           <div className="card" role="status" style={{ margin: '0 0 12px', padding: '10px 14px' }}>
             لديك وردية مفتوحة على <b>{lockedBranch.name}</b> — أغلقها أولاً لتغيير الفرع.{' '}
             <NavLink to="/shifts">إغلاق الوردية</NavLink>
+          </div>
+        )}
+
+        {backupStale && (
+          <div className="card" role="status" style={{ margin: '0 0 12px', padding: '10px 14px' }}>
+            {backupDays === null
+              ? 'لم تأخذ نسخة احتياطية من هذا الجهاز بعد.'
+              : `آخر نسخة احتياطية من هذا الجهاز منذ ${backupDays} يومًا.`}{' '}
+            <NavLink to="/backup">خذ نسخة الآن</NavLink>
           </div>
         )}
 
