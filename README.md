@@ -5,7 +5,7 @@
 - **الواجهة:** Vite + React + TypeScript + HashRouter + exceljs
 - **الخلفية:** Supabase (Postgres + RLS + Edge Functions)
 - **النشر:** GitHub Pages
-- **الإصدار الحالي:** `phase8-polish-v1` (يظهر في الواجهة من `web/src/lib/build.ts`)
+- **الإصدار الحالي:** `phase8-polish-v3` (يظهر في الواجهة من `web/src/lib/build.ts`)
 
 الوثائق: [`docs/PLAN.md`](docs/PLAN.md) خطة الإطلاق · [`docs/SELLER_GUIDE.md`](docs/SELLER_GUIDE.md) دليل البائع
 
