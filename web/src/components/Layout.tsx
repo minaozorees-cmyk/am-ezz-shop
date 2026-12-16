@@ -22,12 +22,13 @@ const NAV: NavItem[] = [
   { to: '/expenses', icon: 'exp', label: 'المصروفات' },
   { to: '/accounts', icon: 'acc', label: 'الحسابات' },
   { to: '/reports', icon: 'rep', label: 'التقارير' },
+  { to: '/backup', icon: 'backup', label: 'النسخ الاحتياطي' },
 ]
 
 function Shell() {
   const { membership, session, signOut } = useAuth()
   const { theme, toggle } = useTheme()
-  const { activeBranches, branchId, setBranchId } = useBranch()
+  const { branches, activeBranches, branchId, setBranchId, lockedBranch } = useBranch()
 
   const name = membership?.display_name || session?.user.email || 'المالك'
   const today = new Date().toLocaleDateString('ar-EG', {
@@ -82,10 +83,12 @@ function Shell() {
               className="fs"
               aria-label="الفرع"
               value={branchId ?? ''}
+              disabled={!!lockedBranch}
+              title={lockedBranch ? `لديك وردية مفتوحة على ${lockedBranch.name} — أغلقها أولاً لتغيير الفرع` : undefined}
               onChange={(e) => setBranchId(e.target.value || null)}
             >
-              <option value="">كل الفروع</option>
-              {activeBranches.map((b) => (
+              {!lockedBranch && <option value="">كل الفروع</option>}
+              {(lockedBranch ? branches : activeBranches).map((b) => (
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </select>
@@ -101,6 +104,13 @@ function Shell() {
             </div>
           </div>
         </header>
+
+        {lockedBranch && (
+          <div className="card" role="status" style={{ margin: '0 0 12px', padding: '10px 14px' }}>
+            لديك وردية مفتوحة على <b>{lockedBranch.name}</b> — أغلقها أولاً لتغيير الفرع.{' '}
+            <NavLink to="/shifts">إغلاق الوردية</NavLink>
+          </div>
+        )}
 
         <Outlet />
       </main>
