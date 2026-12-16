@@ -10,6 +10,10 @@ export type BranchState = {
   loading: boolean
   error: string | null
   reload: () => void
+  /** المالك لديه وردية مفتوحة: الفرع مقفول عليها (null = حر) */
+  lockedBranch: Branch | null
+  /** يُستدعى بعد فتح أو إغلاق وردية لتحديث القفل */
+  reloadLock: () => void
 }
 
 export const BranchContext = createContext<BranchState | null>(null)
