@@ -20,6 +20,7 @@ import Purchases from './pages/Purchases'
 import Shift from './pages/Shift'
 import Shifts from './pages/Shifts'
 import Reports from './pages/Reports'
+import Backup from './pages/Backup'
 
 // أي مسار غير معروف: المالك للوحة التحكم، والبائع/المدير لنقطة البيع
 function HomeRedirect() {
@@ -59,6 +60,7 @@ export default function App() {
             <Route path="/accounts" element={<Accounts />} />
             <Route path="/shifts" element={<Shifts />} />
             <Route path="/reports" element={<Reports />} />
+            <Route path="/backup" element={<Backup />} />
           </Route>
         </Route>
         <Route path="*" element={<HomeRedirect />} />
