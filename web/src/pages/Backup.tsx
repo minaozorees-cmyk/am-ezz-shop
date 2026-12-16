@@ -5,7 +5,7 @@ import { useToast } from '../toast/ToastContext'
 import { PageHeader } from '../components/PageHeader'
 import { Modal } from '../components/Modal'
 import {
-  BACKUP_TABLES, TABLE_LABELS, exportBackup, importBackup, parseBackup,
+  BACKUP_TABLES, TABLE_LABELS, exportBackup, getLastBackup, importBackup, parseBackup,
   type BackupFile, type ImportMode, type ImportResult,
 } from '../lib/backupApi'
 
@@ -101,6 +101,12 @@ export default function Backup() {
           ملف JSON واحد بكل بيانات المؤسسة: الفروع والأصناف والوصفات والأسعار والمخزون والفواتير والمشتريات
           والمصروفات والورديات وحركات المخزون. لا يحتوي على الأرقام السرية (PIN). يتضمن تكلفة الأصناف
           المسجلة في الفواتير، فاحفظه في مكان آمن.
+        </p>
+        <p className="mu">
+          {(() => {
+            const d = getLastBackup()
+            return d ? `آخر نسخة من هذا الجهاز: ${d.toLocaleString('ar-EG')}` : 'لم تؤخذ نسخة من هذا الجهاز بعد.'
+          })()}
         </p>
         <button className="btn g" onClick={() => void doExport()} disabled={exporting}>
           {exporting ? progress || 'جارٍ التصدير…' : 'تصدير نسخة احتياطية'}

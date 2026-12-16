@@ -10,6 +10,7 @@ import { f } from '../lib/format'
 import { Modal } from '../components/Modal'
 import { Splash } from '../components/Splash'
 import { ProductsImport } from '../components/ProductsImport'
+import { CategoriesManager } from '../components/CategoriesManager'
 
 type Category = { id: string; name: string; icon: string | null }
 type Product = {
@@ -68,6 +69,7 @@ export default function Products() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const [managingCats, setManagingCats] = useState(false)
 
   const branchKey = branchId ?? branches.map((b) => b.id).join(',')
 
@@ -227,6 +229,7 @@ export default function Products() {
       <h1 className="t">
         المنتجات
         <span style={{ display: 'flex', gap: 8 }}>
+          <button className="btn o" onClick={() => setManagingCats(true)}>الأقسام</button>
           <button className="btn o" onClick={() => setImporting(true)}>استيراد من Excel</button>
           <button className="btn" onClick={() => setForm({ ...EMPTY, category: cat })}>+ صنف جديد</button>
         </span>
@@ -271,6 +274,14 @@ export default function Products() {
           </tbody>
         </table>
       </div>
+
+      {managingCats && orgId && (
+        <CategoriesManager
+          orgId={orgId}
+          onClose={() => { setManagingCats(false); setCat('') }}
+          onChanged={() => void load()}
+        />
+      )}
 
       {importing && orgId && (
         <ProductsImport
