@@ -1,2 +1,2 @@
 // رقم الإصدار الظاهر في الواجهة، للتأكد من أن النسخة المنشورة هي الأحدث
-export const BUILD = 'phase8-polish-v1'
+export const BUILD = 'phase8-polish-v3'
