@@ -5,6 +5,8 @@ IC.sun = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.
 IC.moon = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
 IC.branch = '<path d="M3 9l1-5h16l1 5M4 9v11h16V9M9 20v-6h6v6"/>'
 IC.rep = '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 17v-3M12 17v-6M15 17v-4"/>'
+IC.backup = '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>'
+IC.lock = '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
 IC.shift = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'
 
 export function Icon({ name, className = 'ic' }: { name: string; className?: string }) {
