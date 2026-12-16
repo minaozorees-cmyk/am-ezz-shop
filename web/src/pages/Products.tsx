@@ -9,6 +9,7 @@ import { productImage } from '../lib/productImage'
 import { f } from '../lib/format'
 import { Modal } from '../components/Modal'
 import { Splash } from '../components/Splash'
+import { ProductsImport } from '../components/ProductsImport'
 
 type Category = { id: string; name: string; icon: string | null }
 type Product = {
@@ -66,6 +67,7 @@ export default function Products() {
   const [confirmDel, setConfirmDel] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
 
   const branchKey = branchId ?? branches.map((b) => b.id).join(',')
 
@@ -224,7 +226,10 @@ export default function Products() {
     <>
       <h1 className="t">
         المنتجات
-        <button className="btn" onClick={() => setForm({ ...EMPTY, category: cat })}>+ صنف جديد</button>
+        <span style={{ display: 'flex', gap: 8 }}>
+          <button className="btn o" onClick={() => setImporting(true)}>استيراد من Excel</button>
+          <button className="btn" onClick={() => setForm({ ...EMPTY, category: cat })}>+ صنف جديد</button>
+        </span>
       </h1>
 
       <div className="bar">
@@ -266,6 +271,16 @@ export default function Products() {
           </tbody>
         </table>
       </div>
+
+      {importing && orgId && (
+        <ProductsImport
+          orgId={orgId}
+          products={data.products.map((p) => ({ id: p.id, name: p.name, sort_order: p.sort_order }))}
+          categories={data.categories.map((c) => ({ id: c.id, name: c.name }))}
+          onClose={() => setImporting(false)}
+          onDone={() => void load()}
+        />
+      )}
 
       {form && (
         <Modal onClose={close}>

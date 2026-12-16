@@ -11,6 +11,8 @@ import { PageHeader } from '../components/PageHeader'
 import { PeriodTabs } from '../components/PeriodTabs'
 import { Modal } from '../components/Modal'
 import { Splash } from '../components/Splash'
+import { Icon } from '../lib/icons'
+import { useOpenShift } from '../lib/useOpenShift'
 
 type NameRow = { user_id: string; display_name: string | null }
 
@@ -22,8 +24,10 @@ export default function Shifts() {
   const { membership, session } = useAuth()
   const orgId = membership?.org_id
   const userId = session?.user.id
-  const { branches, activeBranches, branchId, loading: bLoading } = useBranch()
+  const { branches, activeBranches, branchId, loading: bLoading, reloadLock } = useBranch()
   const toast = useToast()
+  // وردية المالك المفتوحة حاليًا (قد تكون خارج الفترة المعروضة في الجدول)
+  const { shift: myShift, reload: reloadMyShift } = useOpenShift(userId)
 
   const [period, setPeriod] = useState<Period>('week')
   const [rows, setRows] = useState<Shift[]>([])
@@ -118,6 +122,8 @@ export default function Shifts() {
     }
     toast('تم فتح الوردية')
     setOpening(false)
+    reloadMyShift()
+    reloadLock()
     void load()
   }
 
@@ -154,6 +160,8 @@ export default function Shifts() {
     const row = closingRow
     setClosingRow(null)
     toast('تم إغلاق الوردية')
+    reloadMyShift()
+    reloadLock()
     void load()
     void viewReport(row)
   }
@@ -164,8 +172,20 @@ export default function Shifts() {
     <div className="page">
       <PageHeader
         title="الورديات"
-        action={<button className="btn g" onClick={openOpenForm}>فتح وردية جديدة</button>}
+        action={myShift
+          ? <button className="btn d" onClick={() => openCloseFor(myShift)}>إغلاق ورديتي</button>
+          : <button className="btn g" onClick={openOpenForm}>فتح وردية جديدة</button>}
       />
+      {myShift && (
+        <div className="card" role="status" style={{ padding: '12px 14px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span style={{ flex: 1, minWidth: 180 }}>
+            وردية مفتوحة على <b>{branchNames.get(myShift.branch_id) ?? '—'}</b> منذ {fmtDate(myShift.opened_at)}
+          </span>
+          <button className="btn d" onClick={() => openCloseFor(myShift)}>
+            <Icon name="lock" /> إغلاق الوردية
+          </button>
+        </div>
+      )}
       <PeriodTabs value={period} onChange={setPeriod} />
       {error ? (
         <p className="alert" role="alert">{error}</p>
@@ -200,7 +220,9 @@ export default function Shifts() {
                       <td>
                         <button className="btn btn-sm btn-ghost" onClick={() => void viewReport(r)}>التقرير</button>
                         {!r.closed_at && (
-                          <button className="btn btn-sm btn-ghost" onClick={() => openCloseFor(r)}>إغلاق</button>
+                          <button className="btn s d" onClick={() => openCloseFor(r)} aria-label="إغلاق الوردية">
+                            <Icon name="lock" /> إغلاق
+                          </button>
                         )}
                       </td>
                     </tr>
