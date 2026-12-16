@@ -31,6 +31,28 @@ export type ImportResult = { mode: ImportMode; inserted: Record<string, number>;
 
 const PAGE = 1000
 
+// آخر نسخة احتياطية تمت من هذا الجهاز (للتذكير فقط، لا تُرسل لأي خادم)
+const LAST_KEY = 'am-ezz:last-backup'
+export const BACKUP_STALE_DAYS = 7
+
+export function getLastBackup(): Date | null {
+  try {
+    const v = localStorage.getItem(LAST_KEY)
+    const d = v ? new Date(v) : null
+    return d && !Number.isNaN(d.getTime()) ? d : null
+  } catch {
+    return null
+  }
+}
+
+function markBackup(d: Date) {
+  try {
+    localStorage.setItem(LAST_KEY, d.toISOString())
+  } catch {
+    // التخزين غير متاح: نتجاهل، التذكير فقط
+  }
+}
+
 function rpcMessage(err: { code?: string; message: string }): string {
   if (err.message.includes('backup belongs to another organization')) return 'هذه النسخة تخص مؤسسة أخرى ولا يمكن استيرادها هنا.'
   if (err.message.includes('invalid backup format')) return 'الملف ليس نسخة احتياطية صالحة من عم عز.'
@@ -84,6 +106,7 @@ export async function exportBackup(
   })
   parts.push('}}\n')
   saveBlob(filename, new Blob(parts, { type: 'application/json' }))
+  markBackup(now)
   return { filename, counts }
 }
 
